@@ -2,10 +2,6 @@ package com.music.bitchord.download
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.innertube.InnerTubeXResolver
@@ -78,17 +74,6 @@ object VideoDownloads {
             heights = listOf(height).filter { it > 0 },
             profileId = LOCAL_PROFILE,
         )
-    }
-
-    /** Disk for a downloaded picture, the network (with its headers) otherwise. */
-    @UnstableApi
-    fun dataSourceFactory(
-        context: Context?,
-        stream: InnerTubeXResolver.VideoStream,
-    ): DataSource.Factory = if (stream.profileId == LOCAL_PROFILE && context != null) {
-        DefaultDataSource.Factory(context, OkHttpDataSource.Factory(Http.client))
-    } else {
-        OkHttpDataSource.Factory(Http.client).setDefaultRequestProperties(stream.headers)
     }
 
     /** Queue the picture for each song being downloaded; failures stay silent. */
