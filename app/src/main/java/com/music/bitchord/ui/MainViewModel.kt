@@ -1127,11 +1127,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         coverUrl: String? = null,
         /** Source playlist identity for link imports; a local copy is updated, not duplicated. */
         sourceKey: String? = null,
-        /**
-         * [savedLocally] is true when the playlist went to this device, not
-         * YouTube Music. [addedCount] is how many songs were new to an
-         * existing local copy, or null when a fresh playlist was created.
-         */
+        /** [savedLocally]: went to this device. [addedCount]: new songs in an existing copy, null if fresh. */
         onResult: ((browseId: String?, title: String, savedLocally: Boolean, addedCount: Int?) -> Unit)? = null,
     ) {
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
@@ -1191,23 +1187,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     onFailure = {
                         val upsert = com.music.bitchord.data.spotify.LocalPlaylistStore
                             .upsertImportedPlaylist(name, uniqueSongs, coverUrl, sourceKey)
-                        onResult?.invoke(
-                            upsert.playlist.browseId,
-                            upsert.playlist.title,
-                            true,
-                            upsert.addedCount.takeIf { !upsert.created },
-                        )
+                        onResult?.invoke(upsert.playlist.browseId, upsert.playlist.title, true,
+                            upsert.addedCount.takeIf { !upsert.created })
                     },
                 )
             } else {
                 val upsert = com.music.bitchord.data.spotify.LocalPlaylistStore
                     .upsertImportedPlaylist(name, uniqueSongs, coverUrl, sourceKey)
-                onResult?.invoke(
-                    upsert.playlist.browseId,
-                    upsert.playlist.title,
-                    true,
-                    upsert.addedCount.takeIf { !upsert.created },
-                )
+                onResult?.invoke(upsert.playlist.browseId, upsert.playlist.title, true,
+                    upsert.addedCount.takeIf { !upsert.created })
             }
         }
     }
