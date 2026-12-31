@@ -858,6 +858,8 @@ object AppSettings {
     val liteMode = MutableStateFlow(false)
     /** True once when lite mode was auto-enabled on a low-RAM device. */
     val liteModeAutoNotice = MutableStateFlow(false)
+    /** RedRex look (T-rex designs/effects). Off returns the classic player look; audio/import settings untouched. */
+    val redrexAppearance = MutableStateFlow(true)
 
     /**
      * Draws the player's glyphs and text, and the dark menus' rows, in plain white
@@ -1673,6 +1675,7 @@ object AppSettings {
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         liteMode.value = prefs.getBoolean(KEY_LITE_MODE, false)
         liteModeAutoNotice.value = prefs.getBoolean(KEY_LITE_AUTO_NOTICE, false)
+        redrexAppearance.value = prefs.getBoolean(KEY_REDREX_APPEARANCE, true)
         keepScreenOn.value = runCatching {
             KeepScreenOnMode.valueOf(prefs.getString(KEY_KEEP_SCREEN_ON, null) ?: KeepScreenOnMode.OFF.name)
         }.getOrDefault(KeepScreenOnMode.OFF)
@@ -2793,6 +2796,11 @@ object AppSettings {
             setVisualizerStyle(com.music.bitchord.data.settings.VisualizerStyle.OFF)
         }
         editor.apply()
+    }
+
+    fun setRedrexAppearance(value: Boolean) {
+        redrexAppearance.value = value
+        prefs.edit().putBoolean(KEY_REDREX_APPEARANCE, value).apply()
     }
 
     fun dismissLiteModeAutoNotice() {
@@ -4510,6 +4518,7 @@ object AppSettings {
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_LITE_MODE = "lite_mode"
+    private const val KEY_REDREX_APPEARANCE = "redrex_appearance"
     private const val KEY_LITE_AUTO_NOTICE = "lite_mode_auto_notice"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"

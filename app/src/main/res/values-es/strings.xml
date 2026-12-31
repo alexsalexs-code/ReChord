@@ -2322,4 +2322,6 @@
     <string name="welcome_designs_subtitle">Cada uno sigue el ritmo, el color y el ánimo de la canción.</string>
     <string name="welcome_lite_title">Modo ligero para teléfonos de poca RAM</string>
     <string name="welcome_lite_subtitle">Fluido en cualquier dispositivo, y se activa solo cuando hace falta.</string>
+    <string name="redrex_appearance">Apariencia RedRex</string>
+    <string name="redrex_appearance_subtitle">Diseños y efectos T-rex. Al apagarlo vuelve la apariencia clásica; audio, importación y calidad no cambian.</string>
 </resources>

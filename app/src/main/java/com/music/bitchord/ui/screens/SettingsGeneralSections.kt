@@ -258,6 +258,22 @@ internal fun SettingsAppearanceSection(
                         onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
                     )
                 }
+                val redrexAppearance by AppSettings.redrexAppearance.collectAsStateWithLifecycle()
+                val redrexAppearanceTitle = stringResource(R.string.redrex_appearance)
+                row(redrexAppearanceTitle, "redrex", "trex", "design", "effects", "classic") {
+                    SettingsRow(
+                        icon = SfIcons.BlurOff,
+                        title = redrexAppearanceTitle,
+                        subtitle = stringResource(R.string.redrex_appearance_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = redrexAppearance,
+                                onCheckedChange = AppSettings::setRedrexAppearance,
+                            )
+                        },
+                        onClick = { AppSettings.setRedrexAppearance(!redrexAppearance) },
+                    )
+                }
                 val liteMode by AppSettings.liteMode.collectAsStateWithLifecycle()
                 val liteAutoNotice by AppSettings.liteModeAutoNotice.collectAsStateWithLifecycle()
                 val liteModeTitle = stringResource(R.string.lite_mode)

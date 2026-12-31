@@ -469,7 +469,8 @@ internal fun AppNowPlayingContent(
         wantsPlayback = controller?.playWhenReady ?: player.isPlaying,
         companionVideoId = activeCompanionId,
         layout = effectiveNowPlayingLayout(
-            savedLayout = nowPlayingLayout,
+            savedLayout = if (AppSettings.redrexAppearance.value) nowPlayingLayout
+                else com.music.bitchord.data.settings.NowPlayingLayout.DEFAULT,
             song = displayedSong,
             companionVideoId = activeCompanionId,
             fullVideoMode = shell.fullVideoMode,

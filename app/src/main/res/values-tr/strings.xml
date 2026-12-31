@@ -2307,4 +2307,6 @@
     <string name="welcome_designs_subtitle">Each one follows the rhythm, color and mood of the song.</string>
     <string name="welcome_lite_title">Lite mode for low-RAM phones</string>
     <string name="welcome_lite_subtitle">Smooth on any device, and it turns on by itself when needed.</string>
+    <string name="redrex_appearance">RedRex appearance</string>
+    <string name="redrex_appearance_subtitle">T-rex designs and effects. Off returns the classic player look; audio, import and quality settings stay.</string>
 </resources>
