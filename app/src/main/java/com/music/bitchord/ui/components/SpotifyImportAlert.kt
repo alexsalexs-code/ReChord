@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
+import com.music.bitchord.data.LocalLibraryIndex
 import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
@@ -168,6 +169,7 @@ fun SpotifyImportAlert(
                     knownSongsFor = { sourceKey, title ->
                         LocalPlaylistStore.findImported(sourceKey, title)?.songs.orEmpty()
                     },
+                    localSongs = LocalLibraryIndex.songs.value,
                 ) { done, total ->
                     val prev = highestDone.getAndAccumulate(done, ::maxOf)
                     if (done > prev) {

@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -218,12 +222,32 @@ internal fun BoxScope.AppTopChromeBar(
                 selectedMoodGenre == null && shell.selectedTab == TAB_HOME
             ) {
                 {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_logo),
-                        contentDescription = "ReChord",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(36.dp),
-                    )
+                    // The RedRex mark, red line on a soft red glow so it
+                    // sits into the background with some depth.
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color(0xFFFF1A1A).copy(alpha = 0.28f), Color.Transparent),
+                                ),
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_logo),
+                            contentDescription = "RedRex",
+                            tint = Color.Unspecified,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .graphicsLayer {
+                                    shadowElevation = 6f
+                                    shape = CircleShape
+                                    clip = false
+                                },
+                        )
+                    }
                 }
             } else null,
             accessory = if (
