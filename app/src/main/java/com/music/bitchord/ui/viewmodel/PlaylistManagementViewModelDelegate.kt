@@ -195,6 +195,62 @@ internal class PlaylistManagementViewModelDelegate(
         }
     }
 
+    /**
+     * Retries the match for one unresolved row of a locally imported
+     * playlist (kept with its Spotify metadata at import time) and swaps
+     * the placeholder for the matched song in place, on disk and on screen.
+     */
+    fun retryLocalTrackMatch(
+        browseId: String,
+        song: Song,
+        onResult: (Result<Song?>) -> Unit = {},
+    ) {
+        scope.launch {
+            val result = runCatching {
+                val durationMs = song.durationText?.split(":")?.let { parts ->
+                    val nums = parts.mapNotNull { it.trim().toIntOrNull() }
+                    when (nums.size) {
+                        2 -> (nums[0] * 60 + nums[1]) * 1000
+                        3 -> (nums[0] * 3600 + nums[1] * 60 + nums[2]) * 1000
+                        else -> 0
+                    }
+                } ?: 0
+                val track = com.music.bitchord.data.spotify.SpotifyTrack(
+                    id = song.setVideoId?.removePrefix("sp:").orEmpty(),
+                    title = song.title,
+                    artist = song.artist,
+                    album = song.albumName,
+                    durationMs = durationMs,
+                    imageUrl = song.thumbnailUrl,
+                )
+                val matched = com.music.bitchord.data.spotify.SpotifyImporter
+                    .matchTrackCached(track, bypassCache = true)
+                    ?: return@runCatching null
+                val replacement = matched.copy(
+                    thumbnailUrl = matched.thumbnailUrl ?: song.thumbnailUrl,
+                    setVideoId = song.setVideoId ?: matched.setVideoId,
+                )
+                com.music.bitchord.data.spotify.LocalPlaylistStore
+                    .replaceSong(browseId, song, replacement)
+                releasePages.edit { page ->
+                    if (page.browseId == browseId && page.songs is UiState.Success) {
+                        val current = (page.songs as UiState.Success).data
+                        val updated = if (current.any { it.videoId == replacement.videoId }) {
+                            current.filterNot { it.videoId == song.videoId }
+                        } else {
+                            current.map { if (it.videoId == song.videoId) replacement else it }
+                        }
+                        page.copy(songs = UiState.Success(updated))
+                    } else {
+                        page
+                    }
+                }
+                replacement
+            }
+            onResult(result)
+        }
+    }
+
     fun hasCustomPlaylistOrder(browseId: String): Boolean =
         CustomPlaylistOrderStore.hasCustomOrder(app, customOrderListenerFor(browseId), browseId)
 

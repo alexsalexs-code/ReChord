@@ -1125,8 +1125,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         songs: List<Song> = emptyList(),
         forceLocal: Boolean = false,
         coverUrl: String? = null,
-        /** [savedLocally] is true when the playlist went to this device, not YouTube Music. */
-        onResult: ((browseId: String?, title: String, savedLocally: Boolean) -> Unit)? = null,
+        /** Source playlist identity for link imports; a local copy is updated, not duplicated. */
+        sourceKey: String? = null,
+        /** [savedLocally]: went to this device. [addedCount]: new songs in an existing copy, null if fresh. */
+        onResult: ((browseId: String?, title: String, savedLocally: Boolean, addedCount: Int?) -> Unit)? = null,
     ) {
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
         val cleanIds = videoIds.filter {
@@ -1180,16 +1182,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             songs = seedSongs,
                         )
                         if (partialFailure) showPlaylistEditFailure()
-                        onResult?.invoke(browseId, name, false)
+                        onResult?.invoke(browseId, name, false, null)
                     },
                     onFailure = {
-                        val local = com.music.bitchord.data.spotify.LocalPlaylistStore.savePlaylist(name, uniqueSongs, coverUrl)
-                        onResult?.invoke(local.browseId, local.title, true)
+                        val upsert = com.music.bitchord.data.spotify.LocalPlaylistStore
+                            .upsertImportedPlaylist(name, uniqueSongs, coverUrl, sourceKey)
+                        onResult?.invoke(upsert.playlist.browseId, upsert.playlist.title, true,
+                            upsert.addedCount.takeIf { !upsert.created })
                     },
                 )
             } else {
-                val local = com.music.bitchord.data.spotify.LocalPlaylistStore.savePlaylist(name, uniqueSongs, coverUrl)
-                onResult?.invoke(local.browseId, local.title, true)
+                val upsert = com.music.bitchord.data.spotify.LocalPlaylistStore
+                    .upsertImportedPlaylist(name, uniqueSongs, coverUrl, sourceKey)
+                onResult?.invoke(upsert.playlist.browseId, upsert.playlist.title, true,
+                    upsert.addedCount.takeIf { !upsert.created })
             }
         }
     }
@@ -1574,6 +1580,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         playlistManagementDelegate.resetCustomPlaylistOrder(browseId, onOrderRestored, onResult)
     fun retrySpotifyTrackMatch(browseId: String, song: Song, onResult: (Result<Song?>) -> Unit = {}) =
         playlistManagementDelegate.retrySpotifyTrackMatch(browseId, song, onResult)
+    fun retryLocalTrackMatch(browseId: String, song: Song, onResult: (Result<Song?>) -> Unit = {}) =
+        playlistManagementDelegate.retryLocalTrackMatch(browseId, song, onResult)
 
     fun loadPlaylistEntries(playlist: UserPlaylist, onResult: (Result<List<Song>>) -> Unit) =
         playlistManagementDelegate.loadPlaylistEntries(playlist, onResult)

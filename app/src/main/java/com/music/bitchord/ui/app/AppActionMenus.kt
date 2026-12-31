@@ -831,7 +831,7 @@ internal fun AppPlaylistPickersHost(
             hazeState = shell.hazeState,
             signedIn = signedIn,
             initialLink = shell.pendingImportLink,
-            onImported = { title, privacy, songs, saveLocally, coverUrl ->
+            onImported = { title, privacy, songs, saveLocally, coverUrl, sourceKey ->
                 val uniqueSongs = songs.distinctBy { it.videoId }
                 viewModel.createPlaylistWithVideoIds(
                     title = title,
@@ -840,13 +840,18 @@ internal fun AppPlaylistPickersHost(
                     songs = uniqueSongs,
                     forceLocal = saveLocally,
                     coverUrl = coverUrl,
-                ) { browseId, pTitle, savedLocally ->
+                    sourceKey = sourceKey,
+                ) { browseId, pTitle, savedLocally, addedCount ->
                     shell.showQueueNotice(
-                        context.getString(
-                            if (savedLocally && signedIn && !saveLocally) R.string.spotify_import_local_fallback
-                            else R.string.spotify_import_done,
-                            pTitle,
-                        ),
+                        when {
+                            addedCount != null && addedCount > 0 ->
+                                context.getString(R.string.spotify_import_updated, pTitle, addedCount)
+                            addedCount != null ->
+                                context.getString(R.string.spotify_import_up_to_date, pTitle)
+                            savedLocally && signedIn && !saveLocally ->
+                                context.getString(R.string.spotify_import_local_fallback, pTitle)
+                            else -> context.getString(R.string.spotify_import_done, pTitle)
+                        },
                     )
                     browseId?.let { id ->
                         viewModel.openDetail(

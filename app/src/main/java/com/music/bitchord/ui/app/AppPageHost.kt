@@ -684,6 +684,32 @@ private fun AppReleaseDetailPage(
         onSongClick = { songs, index ->
             val clicked = songs.getOrNull(index)
             if (clicked?.videoId?.startsWith(com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX) == true &&
+                LocalPlaylistStore.isImportedPlaylist(page.browseId)
+            ) {
+                shell.showQueueNotice(context.getString(R.string.retrying_match))
+                viewModel.retryLocalTrackMatch(page.browseId, clicked) { result ->
+                    result.fold(
+                        onSuccess = { matched ->
+                            if (matched == null) {
+                                shell.showQueueNotice(context.getString(R.string.match_retry_not_found))
+                            } else {
+                                val latestSongs = (viewModel.takePlaybackContext(page.browseId)?.songs as? UiState.Success)
+                                    ?.data
+                                    .orEmpty()
+                                val matchedIndex = latestSongs.indexOfFirst { it.videoId == matched.videoId }
+                                if (matchedIndex >= 0) {
+                                    playDetailSongs(latestSongs, matchedIndex)
+                                } else {
+                                    playDetailSongs(listOf(matched), 0)
+                                }
+                            }
+                        },
+                        onFailure = {
+                            shell.showQueueNotice(context.getString(R.string.failed))
+                        },
+                    )
+                }
+            } else if (clicked?.videoId?.startsWith(com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX) == true &&
                 SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)
             ) {
                 shell.showQueueNotice(context.getString(R.string.retrying_match))

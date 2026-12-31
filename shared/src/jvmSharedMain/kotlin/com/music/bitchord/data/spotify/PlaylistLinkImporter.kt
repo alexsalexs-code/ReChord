@@ -2,7 +2,10 @@ package com.music.bitchord.data.spotify
 
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.isUnresolvedSpotify
+import com.music.bitchord.data.sources.TrackMatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -25,6 +28,14 @@ object PlaylistLinkImporter {
         val missed: List<SpotifyImportTrack> = emptyList(),
         val partial: Boolean = false,
         val coverUrl: String? = null,
+        /** Stable identity of the source playlist ("spotify:<id>"), for updating instead of duplicating. */
+        val sourceKey: String? = null,
+        /** Distinct tracks the source playlist carries. */
+        val totalTracks: Int = songs.size + missed.size,
+        /** Tracks already in the user's existing copy, skipped without re-matching. */
+        val alreadyKnown: Int = 0,
+        /** Songs matched in this pass that the existing copy did not have. */
+        val newlyMatched: Int = songs.size,
     )
 
     data class ExternalPlaylistFetch(
@@ -79,23 +90,32 @@ object PlaylistLinkImporter {
             host in DEEZER_SHORT_HOSTS
     }
 
-    suspend fun load(link: String, language: String?, progress: (Int, Int) -> Unit): Preview {
+    /**
+     * Loads a playlist link and matches only the tracks the user does not
+     * already have. [knownSongsFor] returns the songs of the user's existing
+     * copy of this playlist (looked up by source key, then title); tracks
+     * already in it are kept as-is and never re-scanned, so re-importing
+     * after adding a few songs in Spotify only searches for those few.
+     */
+    suspend fun load(
+        link: String,
+        language: String?,
+        knownSongsFor: (sourceKey: String?, title: String) -> List<Song> = { _, _ -> emptyList() },
+        progress: (Int, Int) -> Unit,
+    ): Preview {
         val cleaned = extractSupportedUrl(link) ?: link.trim()
         val spotify = SpotifyImporter.extractPlaylistId(cleaned)
         if (spotify != null) {
             val fetched = SpotifyImporter.fetchPlaylistTracksDetailed(spotify)
-            val (songs, missed) = SpotifyImporter.resolveToSongs(
-                fetched.tracks,
-                language,
-                allowLooseMatches = false,
-                onProgress = progress,
-            )
-            return Preview(
+            return resolvePreview(
                 title = fetched.title,
-                songs = songs,
-                missed = missed,
+                tracks = fetched.tracks,
                 partial = fetched.partial,
                 coverUrl = fetched.coverUrl,
+                sourceKey = "spotify:$spotify",
+                language = language,
+                progress = progress,
+                knownSongsFor = knownSongsFor,
             )
         }
 
@@ -126,11 +146,14 @@ object PlaylistLinkImporter {
                 songs.addAll(page.songs)
                 next = page.continuation
             }
+            val unique = songs.distinctBy { it.videoId }
             return Preview(
                 title = first.header?.title ?: "YouTube Music",
-                songs = songs,
+                songs = unique,
                 partial = partial,
                 coverUrl = first.header?.thumbnailUrl,
+                sourceKey = "youtube:$id",
+                totalTracks = unique.size,
             )
         }
 
@@ -139,18 +162,15 @@ object PlaylistLinkImporter {
             val fetcher = qobuzPlaylistFetcher
                 ?: error("Qobuz playlist import is not available in this build.")
             val fetched = fetcher(qobuzId)
-            val (songs, missed) = SpotifyImporter.resolveToSongs(
-                fetched.tracks,
-                language,
-                allowLooseMatches = false,
-                onProgress = progress,
-            )
-            return Preview(
+            return resolvePreview(
                 title = fetched.title,
-                songs = songs,
-                missed = missed,
+                tracks = fetched.tracks,
                 partial = fetched.partial,
                 coverUrl = fetched.coverUrl,
+                sourceKey = "qobuz:$qobuzId",
+                language = language,
+                progress = progress,
+                knownSongsFor = knownSongsFor,
             )
         }
 
@@ -158,18 +178,15 @@ object PlaylistLinkImporter {
             ?: if (host in DEEZER_SHORT_HOSTS) resolveDeezerShortLink(url) else null
         if (deezerId != null) {
             val fetched = fetchDeezerPlaylist(deezerId)
-            val (songs, missed) = SpotifyImporter.resolveToSongs(
-                fetched.tracks,
-                language,
-                allowLooseMatches = false,
-                onProgress = progress,
-            )
-            return Preview(
+            return resolvePreview(
                 title = fetched.title,
-                songs = songs,
-                missed = missed,
+                tracks = fetched.tracks,
                 partial = fetched.partial,
                 coverUrl = fetched.coverUrl,
+                sourceKey = "deezer:$deezerId",
+                language = language,
+                progress = progress,
+                knownSongsFor = knownSongsFor,
             )
         }
 
@@ -183,13 +200,148 @@ object PlaylistLinkImporter {
             }
         }
         val (title, tracks, partial) = parseApplePage(html)
-        val (songs, missed) = SpotifyImporter.resolveToSongs(
-            tracks,
-            language,
-            allowLooseMatches = false,
-            onProgress = progress,
+        val appleId = url.pathSegments.filter { it.isNotBlank() }.lastOrNull()
+        return resolvePreview(
+            title = title,
+            tracks = tracks,
+            partial = partial,
+            coverUrl = null,
+            sourceKey = appleId?.let { "apple:$it" },
+            language = language,
+            progress = progress,
+            knownSongsFor = knownSongsFor,
         )
-        return Preview(title, songs, missed, partial)
+    }
+
+    /**
+     * Splits [tracks] into the ones already in [knownSongs] and the rest.
+     * A track is known when a stored song carries its source id, or when a
+     * stored song with the same searchable title passes the strict matcher
+     * for it (title, artist, duration). Each stored song satisfies at most
+     * one track.
+     */
+    internal fun partitionKnown(
+        tracks: List<SpotifyImportTrack>,
+        knownSongs: List<Song>,
+    ): Pair<List<Pair<SpotifyImportTrack, Song>>, List<SpotifyImportTrack>> {
+        if (knownSongs.isEmpty()) return Pair(emptyList(), tracks)
+        val bySourceId = HashMap<String, Song>()
+        val byTitle = HashMap<String, MutableList<Song>>()
+        for (song in knownSongs) {
+            // Unresolved placeholders from an earlier import are not "known":
+            // they are exactly the tracks a re-import should retry.
+            if (song.isUnresolvedSpotify) continue
+            song.setVideoId?.takeIf { it.startsWith("sp:") }?.let { bySourceId.putIfAbsent(it, song) }
+            val key = TrackMatcher.titleQuery(TrackMatcher.targetOf(song)).lowercase()
+            if (key.isNotBlank()) byTitle.getOrPut(key) { mutableListOf() }.add(song)
+        }
+        val usedVideoIds = HashSet<String>()
+        val known = mutableListOf<Pair<SpotifyImportTrack, Song>>()
+        val unknown = mutableListOf<SpotifyImportTrack>()
+        for (track in tracks) {
+            val byId = track.sourceTrackId?.let { bySourceId["sp:$it"] }
+                ?.takeIf { it.videoId !in usedVideoIds }
+            val match = byId ?: run {
+                val key = TrackMatcher.titleQuery(
+                    TrackMatcher.Target(track.title, track.artist, track.durationMs?.div(1000)?.toInt(), track.album),
+                ).lowercase()
+                byTitle[key].orEmpty().firstOrNull { song ->
+                    song.videoId !in usedVideoIds &&
+                        TrackMatcher.matches(song, track.title, track.artist, track.durationMs?.div(1000)?.toInt())
+                }
+            }
+            if (match != null) {
+                usedVideoIds.add(match.videoId)
+                known.add(track to match)
+            } else {
+                unknown.add(track)
+            }
+        }
+        return Pair(known, unknown)
+    }
+
+    /**
+     * A track with no YouTube Music match yet, kept in the imported playlist
+     * with its Spotify metadata instead of being dropped. The playlist shows
+     * every track immediately (all 1,404, not only the matched ones) and a
+     * tap on the row retries the match. [SPOTIFY_MISSING_PREFIX] rows are
+     * already excluded from playback queues and YouTube Music uploads.
+     */
+    internal fun placeholderSong(track: SpotifyImportTrack): Song {
+        val identity = track.sourceTrackId?.takeIf { it.isNotBlank() }
+            ?: Integer.toHexString("${track.title}|${track.artist}".lowercase().hashCode())
+        return Song(
+            videoId = SPOTIFY_MISSING_PREFIX + identity,
+            title = track.title,
+            artist = track.artist,
+            thumbnailUrl = track.imageUrl,
+            durationText = track.durationMs?.takeIf { it > 0 }?.let { ms ->
+                "%d:%02d".format(ms / 60000, ms / 1000 % 60)
+            },
+            albumName = track.album,
+            setVideoId = track.sourceTrackId?.let { "sp:$it" },
+        )
+    }
+
+    private suspend fun resolvePreview(
+        title: String,
+        tracks: List<SpotifyImportTrack>,
+        partial: Boolean,
+        coverUrl: String?,
+        sourceKey: String?,
+        language: String?,
+        progress: (Int, Int) -> Unit,
+        knownSongsFor: (sourceKey: String?, title: String) -> List<Song>,
+    ): Preview {
+        val distinct = SpotifyImporter.dedupeTracks(tracks)
+        val knownSongs = runCatching { knownSongsFor(sourceKey, title) }.getOrDefault(emptyList())
+        val (known, unknown) = partitionKnown(distinct, knownSongs)
+        val resolved = if (unknown.isEmpty()) {
+            progress(0, 0)
+            emptyList()
+        } else {
+            SpotifyImporter.resolveTracks(unknown, language, allowLooseMatches = false, onProgress = progress)
+        }
+        // Index-aligned, not keyed by track: two distinct source rows can
+        // carry identical metadata and must not collapse into one entry.
+        val knownByIndex = HashMap<Int, Song>()
+        val unknownIndices = ArrayDeque<Int>()
+        run {
+            val knownTracks = known.map { it.first }
+            var k = 0
+            distinct.forEachIndexed { index, track ->
+                if (k < knownTracks.size && knownTracks[k] === track) {
+                    knownByIndex[index] = known[k].second
+                    k++
+                } else {
+                    unknownIndices.addLast(index)
+                }
+            }
+        }
+        val resolvedByIndex = HashMap<Int, Song?>()
+        resolved.forEach { (_, song) ->
+            unknownIndices.removeFirstOrNull()?.let { resolvedByIndex[it] = song }
+        }
+        val songs = distinct.mapIndexed { index, track ->
+            knownByIndex[index] ?: resolvedByIndex[index]?.let { song ->
+                // Tag the source id so the next re-import recognises this
+                // exact track without any title matching.
+                track.sourceTrackId?.let { song.copy(setVideoId = "sp:$it") } ?: song
+            } ?: placeholderSong(track)
+        }.distinctBy { it.videoId }
+        val missed = resolved.filter { it.second == null }.map { it.first }
+        val knownVideoIds = known.mapTo(HashSet()) { it.second.videoId }
+        return Preview(
+            title = title,
+            songs = songs,
+            missed = missed,
+            partial = partial,
+            coverUrl = coverUrl,
+            sourceKey = sourceKey,
+            totalTracks = distinct.size,
+            alreadyKnown = known.size,
+            newlyMatched = songs.count { it.videoId !in knownVideoIds },
+        )
     }
 
     /** Retries unmatched tracks with looser matching rules to help rescue missed songs. */
