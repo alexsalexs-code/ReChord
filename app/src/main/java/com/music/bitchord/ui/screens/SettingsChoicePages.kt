@@ -193,6 +193,7 @@ import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.VisualizerStyle
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.AudioOutputStatus
@@ -866,6 +867,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
     val coversEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val posterVisualizer by AppSettings.posterVisualizer.collectAsStateWithLifecycle()
+    val visualizerStyle by AppSettings.visualizerStyle.collectAsStateWithLifecycle()
     val posterInteractiveLyrics by AppSettings.posterInteractiveLyrics.collectAsStateWithLifecycle()
     val posterAnimatedArtwork by AppSettings.posterAnimatedArtwork.collectAsStateWithLifecycle()
     val vinylLandscapeFullDisc by AppSettings.vinylLandscapeFullDisc.collectAsStateWithLifecycle()
@@ -1041,6 +1043,35 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
                             subtitle = stringResource(R.string.native_aspect_cover_art_subtitle),
                             trailing = { IosSwitch(checked = nativeAspect, onCheckedChange = { nativeAspect = it }) },
                             onClick = { nativeAspect = !nativeAspect },
+                        )
+                    }
+                    SettingsRow(
+                        icon = SfIcons.GraphicEq,
+                        title = stringResource(R.string.visualizer_style),
+                        subtitle = stringResource(R.string.visualizer_style_subtitle),
+                    )
+                    VisualizerStyle.entries.forEach { style ->
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = stringResource(
+                                when (style) {
+                                    VisualizerStyle.OFF -> R.string.visualizer_off
+                                    VisualizerStyle.BARS -> R.string.visualizer_bars
+                                    VisualizerStyle.MIRROR_BARS -> R.string.visualizer_mirror_bars
+                                    VisualizerStyle.LED -> R.string.visualizer_led
+                                    VisualizerStyle.CURVE -> R.string.visualizer_curve
+                                    VisualizerStyle.RTA -> R.string.visualizer_rta
+                                    VisualizerStyle.SPECTROGRAM -> R.string.visualizer_spectrogram
+                                    VisualizerStyle.OSCILLOSCOPE -> R.string.visualizer_oscilloscope
+                                },
+                            ),
+                            trailing = {
+                                Text(
+                                    text = if (style == visualizerStyle) "●" else "○",
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            onClick = { AppSettings.setVisualizerStyle(style) },
                         )
                     }
                     SettingsRow(

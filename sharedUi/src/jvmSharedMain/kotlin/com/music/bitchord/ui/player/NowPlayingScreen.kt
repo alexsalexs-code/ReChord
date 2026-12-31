@@ -1208,6 +1208,9 @@ fun NowPlayingScreen(
     fullVideoMode: Boolean = false,
     fullVideoSearching: Boolean = false,
     onExitVideoMode: () -> Unit = {},
+    /** Host-built audio/video pill and visualizer strip for the portrait deck. */
+    versionPill: (@Composable () -> Unit)? = null,
+    visualizer: (@Composable () -> Unit)? = null,
     layoutPreview: Boolean = false,
     previewHideVolume: Boolean? = null,
     previewFullBleedArtwork: Boolean? = null,
@@ -1290,6 +1293,8 @@ fun NowPlayingScreen(
             fullVideoMode = fullVideoMode,
             fullVideoSearching = fullVideoSearching,
             onExitVideoMode = onExitVideoMode,
+            versionPill = versionPill,
+            visualizer = visualizer,
             layoutPreview = layoutPreview,
             previewHideVolume = previewHideVolume,
             previewFullBleedArtwork = previewFullBleedArtwork,
@@ -1374,6 +1379,8 @@ private class NowPlayingArgs(
     val fullVideoMode: Boolean,
     val fullVideoSearching: Boolean,
     val onExitVideoMode: () -> Unit,
+    val versionPill: (@Composable () -> Unit)?,
+    val visualizer: (@Composable () -> Unit)?,
     val layoutPreview: Boolean,
     val previewHideVolume: Boolean?,
     val previewFullBleedArtwork: Boolean?,
@@ -5491,6 +5498,12 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                     // block only then keeps the box above it the size the collapse
                     // animation was computed against.
                     DefaultDeckCreditsSection(deckCreditsCall)
+                    if (!lyricsOpen && !queueOpen) {
+                        versionPill?.let { pill ->
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { pill() }
+                        }
+                        visualizer?.invoke()
+                    }
                     // Current lyric, one line, directly above the scrubber. It stays in
                     // the layout — and stays fully visible — whether or not the queue
                     // is open: dropping it would shorten this block and the controls

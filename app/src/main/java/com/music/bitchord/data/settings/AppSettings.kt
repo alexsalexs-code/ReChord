@@ -797,6 +797,7 @@ object AppSettings {
     val hideTapeDeckVolumeBar = MutableStateFlow(false)
     val hideSpeakerVolumeBar = MutableStateFlow(false)
     val posterVisualizer = MutableStateFlow(false)
+    val visualizerStyle = MutableStateFlow(VisualizerStyle.MIRROR_BARS)
     val posterInteractiveLyrics = MutableStateFlow(true)
     val posterAnimatedArtwork = MutableStateFlow(true)
     val vinylLandscapeFullDisc = MutableStateFlow(false)
@@ -1676,6 +1677,9 @@ object AppSettings {
         hideTapeDeckVolumeBar.value = prefs.getBoolean(KEY_HIDE_TAPE_DECK_VOLUME_BAR, false)
         hideSpeakerVolumeBar.value = prefs.getBoolean(KEY_HIDE_SPEAKER_VOLUME_BAR, false)
         posterVisualizer.value = prefs.getBoolean(KEY_POSTER_VISUALIZER, false)
+        visualizerStyle.value = runCatching {
+            VisualizerStyle.valueOf(prefs.getString(KEY_VISUALIZER_STYLE, null) ?: "")
+        }.getOrDefault(VisualizerStyle.MIRROR_BARS)
         posterInteractiveLyrics.value = prefs.getBoolean(KEY_POSTER_INTERACTIVE_LYRICS, true)
         posterAnimatedArtwork.value = prefs.getBoolean(KEY_POSTER_ANIMATED_ARTWORK, true)
         vinylLandscapeFullDisc.value = prefs.getBoolean(KEY_VINYL_LANDSCAPE_FULL_DISC, false)
@@ -3066,6 +3070,12 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_POSTER_VISUALIZER, enabled).apply()
     }
 
+    fun setVisualizerStyle(style: VisualizerStyle) {
+        if (visualizerStyle.value == style) return
+        visualizerStyle.value = style
+        prefs.edit().putString(KEY_VISUALIZER_STYLE, style.name).apply()
+    }
+
     fun setPosterInteractiveLyrics(enabled: Boolean) {
         if (posterInteractiveLyrics.value == enabled) return
         posterInteractiveLyrics.value = enabled
@@ -4445,6 +4455,7 @@ object AppSettings {
     private const val KEY_HIDE_TAPE_DECK_VOLUME_BAR = "hide_tape_deck_volume_bar"
     private const val KEY_HIDE_SPEAKER_VOLUME_BAR = "hide_speaker_volume_bar"
     private const val KEY_POSTER_VISUALIZER = "poster_visualizer"
+    private const val KEY_VISUALIZER_STYLE = "visualizer_style"
     private const val KEY_POSTER_INTERACTIVE_LYRICS = "poster_interactive_lyrics"
     private const val KEY_POSTER_ANIMATED_ARTWORK = "poster_animated_artwork"
     private const val KEY_VINYL_LANDSCAPE_FULL_DISC = "vinyl_landscape_full_disc"

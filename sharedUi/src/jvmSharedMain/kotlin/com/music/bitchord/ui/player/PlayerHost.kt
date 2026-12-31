@@ -15,6 +15,7 @@ import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.LastPlayerScreen
 import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.data.settings.SeekbarStyle
+import com.music.bitchord.data.settings.VisualizerStyle
 import com.music.bitchord.data.settings.LyricsStyle
 import com.music.bitchord.data.settings.VinylAppearance
 import com.music.bitchord.data.settings.TapeDeckAppearance
@@ -333,6 +334,7 @@ interface PlayerSettingsSource {
     val lyricsStyle: StateFlow<LyricsStyle> get() = DefaultLyricsStyle
     val vinylAppearance: StateFlow<VinylAppearance> get() = DefaultVinylAppearance
     val posterVisualizer: StateFlow<Boolean> get() = DefaultPosterVisualizer
+    val visualizerStyle: StateFlow<VisualizerStyle> get() = DefaultVisualizerStyle
     val posterInteractiveLyrics: StateFlow<Boolean> get() = DefaultTrue
     val posterAnimatedArtwork: StateFlow<Boolean> get() = DefaultTrue
     val vinylLandscapeFullDisc: StateFlow<Boolean> get() = DefaultVinylLandscapeFullDisc
@@ -415,6 +417,7 @@ private val DefaultSeekbarStyle = MutableStateFlow(SeekbarStyle.CAPSULE)
 private val DefaultLyricsStyle = MutableStateFlow(LyricsStyle.DEFAULT)
 private val DefaultVinylAppearance = MutableStateFlow(VinylAppearance())
 private val DefaultPosterVisualizer = MutableStateFlow(false)
+private val DefaultVisualizerStyle = MutableStateFlow(VisualizerStyle.MIRROR_BARS)
 private val DefaultVinylLandscapeFullDisc = MutableStateFlow(false)
 private val DefaultTapeDeckAppearance = MutableStateFlow(TapeDeckAppearance())
 private val DefaultSpeakerAppearance = MutableStateFlow(SpeakerAppearance())

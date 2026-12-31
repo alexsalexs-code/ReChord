@@ -491,7 +491,7 @@ private fun rememberSpeedPitchMenuStatus(): String {
     return com.music.bitchord.playback.PlaybackTuning.formatSummary(speed, pitch, concertTuning)
 }
 
-private fun handleSongVersionToggle(
+internal fun handleSongVersionToggle(
     action: VersionDisplayAction,
     song: Song,
     versionMenuSong: Song,

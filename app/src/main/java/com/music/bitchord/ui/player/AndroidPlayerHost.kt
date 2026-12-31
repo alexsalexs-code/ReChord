@@ -163,6 +163,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val lyricsStyle get() = AppSettings.lyricsStyle
         override val vinylAppearance get() = AppSettings.vinylAppearance
         override val posterVisualizer get() = AppSettings.posterVisualizer
+        override val visualizerStyle get() = AppSettings.visualizerStyle
         override val posterInteractiveLyrics get() = AppSettings.posterInteractiveLyrics
         override val posterAnimatedArtwork get() = AppSettings.posterAnimatedArtwork
         override val vinylLandscapeFullDisc get() = AppSettings.vinylLandscapeFullDisc
