@@ -762,7 +762,7 @@ object MusicVideoEngine {
             val mediaItem = MediaItem.Builder().setMediaId(videoId).setUri(stream.url).build()
             val isHls = InnerTubeXResolver.isHlsStream(stream.url, stream.mimeType)
             val upstream = if (stream.profileId == LOCAL_PROFILE) {
-                appContext?.let { DefaultDataSource.Factory(it) }
+                appContext?.let { DefaultDataSource.Factory(it, OkHttpDataSource.Factory(Http.client)) }
             } else {
                 OkHttpDataSource.Factory(Http.client).setDefaultRequestProperties(stream.headers)
             } ?: return@launch
