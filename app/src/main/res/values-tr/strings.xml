@@ -2296,4 +2296,15 @@
     <string name="lite_mode">Lite mode</string>
     <string name="lite_mode_subtitle">Less blur and animation, visualizer off, party/TV options hidden. Turn it off to bring everything back.</string>
     <string name="lite_mode_auto_subtitle">Lite mode was turned on because this device has little RAM: less blur and animation, visualizer off, party/TV options hidden, so RedRex runs smoothly. Turn it off anytime to bring everything back.</string>
+    <string name="welcome_skip">Skip</string>
+    <string name="welcome_start">Start</string>
+    <string name="welcome_stream_subtitle">Your music, your style, with the crowned T-rex.</string>
+    <string name="welcome_import_title">Import your playlists by pasting the link</string>
+    <string name="welcome_import_subtitle">No duplicates, in the background, even 5,000 songs.</string>
+    <string name="welcome_video_title">Audio or official video, with one tap</string>
+    <string name="welcome_video_subtitle">Minimize it and it keeps playing locked and offline.</string>
+    <string name="welcome_designs_title">Choose your design and tap Apply</string>
+    <string name="welcome_designs_subtitle">Each one follows the rhythm, color and mood of the song.</string>
+    <string name="welcome_lite_title">Lite mode for low-RAM phones</string>
+    <string name="welcome_lite_subtitle">Smooth on any device, and it turns on by itself when needed.</string>
 </resources>

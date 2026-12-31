@@ -104,11 +104,11 @@ fun OnboardingScreen(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var page by rememberSaveable { mutableIntStateOf(PAGE_NAME) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf(initialName) }
     val focusManager = LocalFocusManager.current
 
-    BackHandler(enabled = page == PAGE_CONNECT) { page = PAGE_NAME }
+    BackHandler(enabled = page > 0) { page = if (page == PAGE_CONNECT) PAGE_NAME else page - 1 }
     // "Sign in with Google" goes through the app's own sign-in WebView, raised
     // over this page; the account landing is what ends the welcome.
     LaunchedEffect(signedIn, page) {
@@ -167,8 +167,13 @@ fun OnboardingScreen(
                 .imePadding(),
         ) { shown ->
             OnboardingPage {
-                when (shown) {
-                    PAGE_NAME -> NamePage(
+                when {
+                    shown < WELCOME_CARD_COUNT -> RedRexWelcomeCard(
+                        index = shown,
+                        onNext = { page = shown + 1 },
+                        onSkip = { page = PAGE_NAME },
+                    )
+                    shown == PAGE_NAME -> NamePage(
                         name = name,
                         onNameChange = { name = it.take(NAME_LIMIT) },
                         onNext = next@{
@@ -435,8 +440,8 @@ private fun BackButton(onClick: () -> Unit) {
     }
 }
 
-private const val PAGE_NAME = 0
-private const val PAGE_CONNECT = 1
+private const val PAGE_NAME = WELCOME_CARD_COUNT
+private const val PAGE_CONNECT = WELCOME_CARD_COUNT + 1
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40

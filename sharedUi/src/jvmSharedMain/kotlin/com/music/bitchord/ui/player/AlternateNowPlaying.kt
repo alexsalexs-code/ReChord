@@ -857,10 +857,14 @@ private fun AlternateNowPlayingBody(args: AlternateNowPlayingArgs): Unit = with(
             NowPlayingLayout.REDREX_FOSSIL -> Triple(Color(0xFF18120A), Color(0xFF5A4110), Color(0xFFD9A441))
             else -> null
         }
-        if (rexTheme != null) {
+        if (rexTheme != null && !reduceAnimation) {
+            // Album accent tints the theme; bass level pulses the T-rex.
+            val bass = visualizerLevels.take(6).average().toFloat().coerceIn(0f, 1f)
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(rexTheme.second, rexTheme.first)),
+                    Brush.verticalGradient(
+                        listOf(lerp(rexTheme.second, accent, 0.35f), rexTheme.first),
+                    ),
                 ),
             )
             androidx.compose.foundation.Image(
@@ -870,7 +874,7 @@ private fun AlternateNowPlayingBody(args: AlternateNowPlayingArgs): Unit = with(
                     .align(Alignment.TopEnd)
                     .padding(top = 24.dp, end = 8.dp)
                     .size(240.dp)
-                    .graphicsLayer { alpha = 0.35f },
+                    .graphicsLayer { alpha = 0.28f + bass * 0.35f; scaleX = 1f + bass * 0.06f; scaleY = 1f + bass * 0.06f },
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(rexTheme.third),
             )
         }
