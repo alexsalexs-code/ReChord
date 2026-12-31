@@ -10,6 +10,11 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.heightIn
@@ -464,6 +469,7 @@ internal fun AppNowPlayingContent(
             }
         },
     ) {
+        Box {
         NowPlayingScreen(
         song = displayedSong.withLocalAlbumIdIfNeeded(),
         wantsPlayback = controller?.playWhenReady ?: player.isPlaying,
@@ -642,6 +648,18 @@ internal fun AppNowPlayingContent(
             controller?.let { c -> scope.launch { c.clearUserQueueWithUndo(QueueTier.APPEND_QUEUE) } }
         },
         )
+        // Discreet minimize chevron, album-tinted, top-left like Spotify.
+        Text(
+            text = "⌄",
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 34.sp,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 14.dp, top = 34.dp)
+                .size(44.dp)
+                .clickable { actions.dismissPlayer() },
+        )
+        }
     }
 }
 
