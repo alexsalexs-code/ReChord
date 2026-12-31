@@ -31,9 +31,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -96,7 +94,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 object MusicVideoEngine {
 
     private const val TAG = "MusicVideo"
-    private const val LOCAL_PROFILE = "local-download"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
     private const val SEEK_DRIFT_MS = 280L
@@ -723,7 +720,7 @@ object MusicVideoEngine {
         loadedCap = cap
         loadJob = scope.launch {
             val stream = try {
-                localStream(videoId) ?: cachedStream(videoId, cap)
+                VideoDownloads.localStream(appContext, videoId) ?: cachedStream(videoId, cap)
                     ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
             } catch (e: CancellationException) {
                 throw e
@@ -761,11 +758,7 @@ object MusicVideoEngine {
             val exo = player ?: return@launch
             val mediaItem = MediaItem.Builder().setMediaId(videoId).setUri(stream.url).build()
             val isHls = InnerTubeXResolver.isHlsStream(stream.url, stream.mimeType)
-            val upstream = if (stream.profileId == LOCAL_PROFILE) {
-                appContext?.let { DefaultDataSource.Factory(it, OkHttpDataSource.Factory(Http.client)) }
-            } else {
-                OkHttpDataSource.Factory(Http.client).setDefaultRequestProperties(stream.headers)
-            } ?: return@launch
+            val upstream = VideoDownloads.dataSourceFactory(appContext, stream)
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().apply {
                 if (isHls) setMaxVideoSize(Int.MAX_VALUE, cap) else clearVideoSizeConstraints()
             }.build()
@@ -787,24 +780,6 @@ object MusicVideoEngine {
             seekStartedAt = 0L
             startSync()
         }
-    }
-
-    /** A downloaded picture plays from disk, offline included. */
-    private fun localStream(videoId: String): InnerTubeXResolver.VideoStream? {
-        val context = appContext ?: return null
-        if (!VideoDownloads.has(context, videoId)) return null
-        val file = VideoDownloads.file(context, videoId)
-        val (width, height) = VideoDownloads.dimensions(file)
-        return InnerTubeXResolver.VideoStream(
-            videoId = videoId,
-            url = Uri.fromFile(file).toString(),
-            width = width,
-            height = height,
-            mimeType = "video/mp4",
-            headers = emptyMap(),
-            heights = listOf(height).filter { it > 0 },
-            profileId = LOCAL_PROFILE,
-        )
     }
 
     private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
