@@ -63,6 +63,8 @@ import com.music.bitchord.playback.autoplayEnabledFor
 import com.music.bitchord.playback.rememberMediaController
 import com.music.bitchord.playback.rememberPlayerReads
 import com.music.bitchord.ui.MainViewModel
+import com.music.bitchord.ui.player.PipController
+import com.music.bitchord.ui.player.PipOverlay
 import com.music.bitchord.ui.app.AppBottomChromeBars
 import com.music.bitchord.ui.app.AppBrowseActionsHost
 import com.music.bitchord.ui.app.AppChromeDialogsHost
@@ -192,11 +194,32 @@ class MainActivity : AppCompatActivity() {
                                 windowHeight = maxHeight,
                                 appBackdrop = appBackdrop,
                             )
+                            PipOverlay()
                         }
                     }
                 }
             }
         }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        PipController.onUserLeaveHint(this)
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode)
+        PipController.onPipModeChanged(isInPictureInPictureMode)
+    }
+
+    override fun onPause() {
+        PipController.onActivityPause(this)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PipController.onActivityResume()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =

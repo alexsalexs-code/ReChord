@@ -129,6 +129,17 @@ object MusicVideoEngine {
     private val _companionVideoId = MutableStateFlow<String?>(null)
     val companionVideoId: StateFlow<String?> = _companionVideoId.asStateFlow()
 
+    /**
+     * Keep streaming the picture with no surface mounted — set by PiP and by
+     * locking the phone with a video showing, cleared on returning to the app.
+     */
+    @Volatile
+    var keepPictureInBackground: Boolean = false
+        set(value) {
+            field = value
+            if (value) refresh()
+        }
+
     private var controller: Player? = null
     private var player: ExoPlayer? = null
     private class Surface(val view: TextureView, val priority: Int)
@@ -364,7 +375,7 @@ object MusicVideoEngine {
                 exo.clearVideoTextureView(view)
                 releaseJob = scope.launch {
                     delay(RELEASE_GRACE_MS)
-                    if (surfaces.isEmpty()) unload()
+                    if (surfaces.isEmpty() && !keepPictureInBackground) unload()
                 }
             }
         }
@@ -579,7 +590,7 @@ object MusicVideoEngine {
     }
 
     private fun refresh() {
-        val song = if (surfaces.isEmpty()) null else wanted()
+        val song = if (surfaces.isEmpty() && !keepPictureInBackground) null else wanted()
         if (song == null) {
             // The picture is kept through the grace period after its last
             // surface goes; a track change to one with none drops it now.
@@ -916,7 +927,7 @@ internal fun AndroidMusicVideo(
     /** Which surface wins when two are mounted: the full player's, over the mini player's. */
     priority: Int = 1,
 ) {
-    val foreground = rememberIsForeground()
+    val foreground = rememberIsForeground() || PipController.inPip.collectAsStateWithLifecycle().value
     var view by remember { mutableStateOf<TextureView?>(null) }
     DisposableEffect(view, foreground, priority) {
         val target = view
