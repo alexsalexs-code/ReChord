@@ -557,6 +557,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                 }
+                else -> {}
             }
         }
 
@@ -799,6 +800,7 @@ private fun LayoutPreviewCard(
                         }
                     }
                 }
+                else -> {}
             }
             if (selected) {
                 Box(
