@@ -1473,7 +1473,7 @@
     <string name="playlist_link_track_count" translatable="false">%1$d tracks ready to import</string>
     <string name="playlist_link_partial" translatable="false">The source may only expose part of this playlist.</string>
     <string name="playlist_link_preview" translatable="false">Preview</string>
-    <string name="playlist_link_background">Keep importing in background</string>
+    <string name="playlist_link_background" translatable="false">Seguir en segundo plano</string>
     <string name="playlist_link_services" translatable="false">Apple Music · Deezer · Qobuz · Spotify · YouTube Music</string>
     <string name="playlist_link_paste" translatable="false">Paste</string>
     <string name="playlist_link_dest_ytm" translatable="false">YouTube Music</string>
