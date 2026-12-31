@@ -351,17 +351,6 @@ fun HomeScreen(
                     !feedReady || carouselLoading -> topPicksSkeleton(featuredHeightLimit)
                 }
             }
-            if (!signedIn && onSignIn != null) {
-                item {
-                    // Read in this item, so a scroll starting or ending
-                    // recomposes the banner alone.
-                    SignInBanner(
-                        onSignIn = onSignIn,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                        motion = LocalArtworkMotion.current && !listState.isScrollInProgress,
-                    )
-                }
-            }
             when (val state = displayState) {
                 is UiState.Loading -> {
                     if (recentlyPlayedLoading) {
