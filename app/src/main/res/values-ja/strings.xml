@@ -2292,4 +2292,16 @@
     <string name="seekbar_style_capsule">カプセル</string>
     <string name="seekbar_style_bold">ボールド</string>
     <string name="seekbar_style_classic">クラシック</string>
+    <string name="visualizer_style">Visualizer</string>
+    <string name="visualizer_style_subtitle">Moves with the music under the song title</string>
+    <string name="visualizer_off">Off</string>
+    <string name="visualizer_bars">Bars</string>
+    <string name="visualizer_mirror_bars">Mirror bars</string>
+    <string name="visualizer_led">LED meter</string>
+    <string name="visualizer_curve">Spectrum curve</string>
+    <string name="visualizer_rta">Analyzer (RTA)</string>
+    <string name="visualizer_spectrogram">Spectrogram</string>
+    <string name="visualizer_oscilloscope">Oscilloscope</string>
+    <string name="version_pill_audio">Audio and album cover</string>
+    <string name="version_pill_video">Song video</string>
 </resources>

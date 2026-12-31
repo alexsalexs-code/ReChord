@@ -2296,4 +2296,16 @@
     <string name="seekbar_style_capsule">Cápsula</string>
     <string name="seekbar_style_bold">Negrita</string>
     <string name="seekbar_style_classic">Clásico</string>
+    <string name="visualizer_style">Visualizador</string>
+    <string name="visualizer_style_subtitle">Se mueve con la música bajo el título de la canción</string>
+    <string name="visualizer_off">Desactivado</string>
+    <string name="visualizer_bars">Barras</string>
+    <string name="visualizer_mirror_bars">Barras en espejo</string>
+    <string name="visualizer_led">Medidor LED</string>
+    <string name="visualizer_curve">Curva del espectro</string>
+    <string name="visualizer_rta">Analizador (RTA)</string>
+    <string name="visualizer_spectrogram">Espectrograma</string>
+    <string name="visualizer_oscilloscope">Osciloscopio</string>
+    <string name="version_pill_audio">Audio y portada del álbum</string>
+    <string name="version_pill_video">Video de la canción</string>
 </resources>
