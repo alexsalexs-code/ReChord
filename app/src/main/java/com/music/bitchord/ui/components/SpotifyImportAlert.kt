@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalLibraryIndex
 import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
@@ -61,11 +60,7 @@ import com.music.bitchord.data.spotify.PlaylistLinkImporter
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicInteger
 
 private val IMPORT_LANGUAGES = listOf(
     "Tamil",
@@ -112,24 +107,48 @@ fun SpotifyImportAlert(
     var selectedLanguage by remember { mutableStateOf("No Preference") }
     var languageExpanded by remember { mutableStateOf(false) }
     var customLanguageInput by remember { mutableStateOf("") }
-    var working by remember { mutableStateOf(false) }
-    var activeJob by remember { mutableStateOf<Job?>(null) }
+    val jobState by PlaylistImportJob.state.collectAsStateWithLifecycle()
+    val working = jobState is PlaylistImportJob.State.Running
     var status by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<PlaylistLinkImporter.Preview?>(null) }
+    val preview = (jobState as? PlaylistImportJob.State.Done)?.preview
     var copiedNotice by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialLink) {
         if (initialLink != null) {
-            activeJob?.cancel()
-            activeJob = null
-            working = false
-            preview = null
             editableTitle = ""
-            status = null
-            failed = false
             copiedNotice = false
             link = PlaylistLinkImporter.extractSupportedUrl(initialLink) ?: initialLink
+        }
+    }
+
+    LaunchedEffect(jobState) {
+        when (val state = jobState) {
+            is PlaylistImportJob.State.Running -> {
+                failed = false
+                status = if (state.total > 0) {
+                    context.getString(R.string.spotify_import_matching, state.done, state.total)
+                } else {
+                    context.getString(R.string.playlist_link_fetching)
+                }
+                if (link.isBlank()) link = state.link
+            }
+            is PlaylistImportJob.State.Done -> {
+                failed = false
+                status = null
+                if (editableTitle.isBlank()) editableTitle = state.preview.title
+                if (state.preview.songs.any {
+                        com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(it.videoId) != null
+                    }
+                ) {
+                    saveLocally = true
+                }
+            }
+            is PlaylistImportJob.State.Failed -> {
+                failed = true
+                status = context.getString(R.string.spotify_import_failed, state.message)
+            }
+            PlaylistImportJob.State.Idle -> Unit
         }
     }
 
@@ -140,11 +159,8 @@ fun SpotifyImportAlert(
     }
 
     fun cancelWorkOrDismiss() {
-        val job = activeJob
-        if (working && job != null) {
-            job.cancel()
-            activeJob = null
-            working = false
+        if (working) {
+            PlaylistImportJob.cancel()
             status = null
             failed = false
         } else {
@@ -155,112 +171,23 @@ fun SpotifyImportAlert(
     fun start() {
         val cleaned = PlaylistLinkImporter.extractSupportedUrl(link) ?: link.trim()
         if (cleaned != link) link = cleaned
-        val highestDone = AtomicInteger(0)
-        working = true
-        failed = false
         copiedNotice = false
-        status = context.getString(R.string.playlist_link_fetching)
-        activeJob = scope.launch {
-            val thisJob = coroutineContext[Job]
-            try {
-                val result = PlaylistLinkImporter.load(
-                    cleaned,
-                    effectiveLanguage(),
-                    knownSongsFor = { sourceKey, title ->
-                        LocalPlaylistStore.findImported(sourceKey, title)?.songs.orEmpty()
-                    },
-                    localSongs = LocalLibraryIndex.songs.value,
-                ) { done, total ->
-                    val prev = highestDone.getAndAccumulate(done, ::maxOf)
-                    if (done > prev) {
-                        scope.launch(Dispatchers.Main.immediate) {
-                            if (activeJob === thisJob && working) {
-                                status = context.getString(R.string.spotify_import_matching, done, total)
-                            }
-                        }
-                    }
-                }
-                if (result.songs.isEmpty()) error(context.getString(R.string.spotify_import_none))
-                if (activeJob === thisJob) {
-                    preview = result
-                    editableTitle = result.title
-                    if (result.songs.any { com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(it.videoId) != null }) {
-                        saveLocally = true
-                    }
-                    status = null
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (activeJob === thisJob) {
-                    status = context.getString(R.string.spotify_import_failed, e.message.orEmpty())
-                    failed = true
-                }
-            } finally {
-                if (activeJob === thisJob) {
-                    working = false
-                    activeJob = null
-                }
-            }
-        }
+        PlaylistImportJob.start(cleaned, effectiveLanguage())
     }
 
     fun retryMissedLoose() {
-        val current = preview ?: return
-        if (current.missed.isEmpty() || working) return
-        val highestDone = AtomicInteger(0)
-        working = true
-        failed = false
         copiedNotice = false
-        status = context.getString(R.string.spotify_import_matching, 0, current.missed.size)
-        activeJob = scope.launch {
-            val thisJob = coroutineContext[Job]
-            try {
-                val (rescued, stillMissed) = PlaylistLinkImporter.retryMissed(
-                    missed = current.missed,
-                    language = effectiveLanguage(),
-                ) { done, total ->
-                    val prev = highestDone.getAndAccumulate(done, ::maxOf)
-                    if (done > prev) {
-                        scope.launch(Dispatchers.Main.immediate) {
-                            if (activeJob === thisJob && working) {
-                                status = context.getString(R.string.spotify_import_matching, done, total)
-                            }
-                        }
-                    }
-                }
-                if (activeJob === thisJob) {
-                    val mergedSongs = (current.songs + rescued).distinctBy { it.videoId }
-                    preview = current.copy(
-                        songs = mergedSongs,
-                        missed = stillMissed,
-                        newlyMatched = current.newlyMatched + (mergedSongs.size - current.songs.size),
-                    )
-                    status = null
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (activeJob === thisJob) {
-                    status = context.getString(R.string.spotify_import_failed, e.message.orEmpty())
-                    failed = true
-                }
-            } finally {
-                if (activeJob === thisJob) {
-                    working = false
-                    activeJob = null
-                }
-            }
-        }
+        PlaylistImportJob.retryMissed(effectiveLanguage())
     }
 
     BackHandler(enabled = true) {
-        cancelWorkOrDismiss()
+        // Back leaves the import running in the background.
+        onDismiss()
     }
 
     AlertScaffold(
         hazeState = hazeState,
-        onDismiss = { if (!working) onDismiss() },
+        onDismiss = onDismiss,
         wide = true,
         scrollable = false,
     ) {
@@ -606,9 +533,13 @@ fun SpotifyImportAlert(
 
             Spacer(Modifier.height(18.dp))
             val result = preview
-            val primaryEnabled = if (result != null) !working else (link.isNotBlank() && !working)
+            val primaryEnabled = working || if (result != null) true else link.isNotBlank()
             val primaryLabel = stringResource(
-                if (result != null) R.string.spotify_import_button else R.string.playlist_link_preview,
+                when {
+                    working -> R.string.playlist_link_background
+                    result != null -> R.string.spotify_import_button
+                    else -> R.string.playlist_link_preview
+                },
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -636,9 +567,12 @@ fun SpotifyImportAlert(
                         .background(MaterialTheme.colorScheme.primary)
                         .alpha(if (primaryEnabled) 1f else 0.45f)
                         .clickable(enabled = primaryEnabled) {
-                            if (result != null) {
+                            if (working) {
+                                onDismiss()
+                            } else if (result != null) {
                                 val finalTitle = editableTitle.trim().ifBlank { result.title }
                                 onImported(finalTitle, privacy, result.songs, saveLocally, result.coverUrl, result.sourceKey)
+                                PlaylistImportJob.clear()
                                 onDismiss()
                             } else {
                                 start()
