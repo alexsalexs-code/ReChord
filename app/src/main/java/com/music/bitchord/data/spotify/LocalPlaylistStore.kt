@@ -218,7 +218,7 @@ object LocalPlaylistStore {
         val playlist = LocalPlaylist(
             id = id,
             title = title,
-            songs = songs.distinctBy { it.videoId },
+            songs = songs,
             coverUrl = coverUrl,
             sourceKey = sourceKey,
         )
