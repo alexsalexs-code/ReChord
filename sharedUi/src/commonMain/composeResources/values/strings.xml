@@ -391,4 +391,8 @@
     <string name="stopping_after_this_song">Stopping after this song</string>
     <string name="stopping_after_track">Stopping after %1$s</string>
     <string name="cancel_stop_after">Cancel stop after track</string>
+    <string name="layout_redrex_lava">RedRex Lava</string>
+    <string name="layout_redrex_jungle">RedRex Jungle</string>
+    <string name="layout_redrex_neon">RedRex Neon</string>
+    <string name="layout_redrex_fossil">RedRex Fossil</string>
 </resources>

@@ -847,6 +847,33 @@ private fun AlternateNowPlayingBody(args: AlternateNowPlayingArgs): Unit = with(
             dockAnchor.markReadyIfComplete()
         }
     }) {
+        // RedRex T-rex designs: themed backdrop with the crowned T-rex behind
+        // the artwork. Lava is the identity design; jungle, neon and fossil
+        // are the extra skins. Default and Speaker keep their original look.
+        val rexTheme = when (layout) {
+            NowPlayingLayout.REDREX_LAVA -> Triple(Color(0xFF2A0402), Color(0xFF7A1400), Color(0xFFFF4614))
+            NowPlayingLayout.REDREX_JUNGLE -> Triple(Color(0xFF061A10), Color(0xFF0E4D28), Color(0xFF3CDC6E))
+            NowPlayingLayout.REDREX_NEON -> Triple(Color(0xFF04061A), Color(0xFF2A0A6E), Color(0xFFFF00C8))
+            NowPlayingLayout.REDREX_FOSSIL -> Triple(Color(0xFF18120A), Color(0xFF5A4110), Color(0xFFD9A441))
+            else -> null
+        }
+        if (rexTheme != null) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(rexTheme.second, rexTheme.first)),
+                ),
+            )
+            androidx.compose.foundation.Image(
+                painter = painterResource(com.music.bitchord.sharedui.resources.Res.drawable.ic_logo),
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 24.dp, end = 8.dp)
+                    .size(240.dp)
+                    .graphicsLayer { alpha = 0.35f },
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(rexTheme.third),
+            )
+        }
         Box(Modifier.fillMaxSize().graphicsLayer {
             val fraction = dock?.openFraction() ?: 1f
             alpha = ((fraction - 0.18f) / 0.82f).coerceIn(0f, 1f)

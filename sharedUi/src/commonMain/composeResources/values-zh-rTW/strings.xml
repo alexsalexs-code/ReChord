@@ -302,4 +302,8 @@
     <string name="stopping_after_this_song">將在此歌曲後停止</string>
     <string name="stopping_after_track">將在 %1$s 後停止</string>
     <string name="cancel_stop_after">取消曲目後停止</string>
+    <string name="layout_redrex_lava">RedRex Lava</string>
+    <string name="layout_redrex_jungle">RedRex Jungle</string>
+    <string name="layout_redrex_neon">RedRex Neon</string>
+    <string name="layout_redrex_fossil">RedRex Fossil</string>
 </resources>

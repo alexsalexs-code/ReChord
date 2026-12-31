@@ -302,4 +302,8 @@
     <string name="stopping_after_this_song">Sẽ dừng sau bài này</string>
     <string name="stopping_after_track">Sẽ dừng sau %1$s</string>
     <string name="cancel_stop_after">Hủy dừng sau bài hát</string>
+    <string name="layout_redrex_lava">RedRex Lava</string>
+    <string name="layout_redrex_jungle">RedRex Jungle</string>
+    <string name="layout_redrex_neon">RedRex Neon</string>
+    <string name="layout_redrex_fossil">RedRex Fossil</string>
 </resources>

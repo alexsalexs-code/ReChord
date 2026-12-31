@@ -878,6 +878,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
             NowPlayingLayout.POSTER -> posterHide
             NowPlayingLayout.TAPE_DECK -> tapeDeckHide
             NowPlayingLayout.SPEAKER -> speakerHide
+            else -> defaultHide
         }
     }
     val themeFor: (NowPlayingLayout) -> PlayerTheme = { skin ->
@@ -887,6 +888,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
             NowPlayingLayout.POSTER -> posterTheme
             NowPlayingLayout.TAPE_DECK -> tapeDeckTheme
             NowPlayingLayout.SPEAKER -> speakerTheme
+            else -> defaultTheme
         }
     }
     NowPlayingLayoutPicker(
@@ -946,6 +948,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
                         NowPlayingLayout.POSTER -> posterHide = hidden
                         NowPlayingLayout.TAPE_DECK -> tapeDeckHide = hidden
                         NowPlayingLayout.SPEAKER -> speakerHide = hidden
+                        else -> defaultHide = hidden
                     }
                 }
                 SettingsRow(
@@ -969,6 +972,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
                         NowPlayingLayout.POSTER -> posterTheme = selectedTheme
                         NowPlayingLayout.TAPE_DECK -> tapeDeckTheme = selectedTheme
                         NowPlayingLayout.SPEAKER -> speakerTheme = selectedTheme
+                        else -> defaultTheme = selectedTheme
                     }
                 }
                 SettingsRow(
