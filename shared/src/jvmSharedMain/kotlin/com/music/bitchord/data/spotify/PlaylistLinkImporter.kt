@@ -62,6 +62,27 @@ object PlaylistLinkImporter {
     private val DEEZER_HOSTS = setOf("deezer.com", "www.deezer.com", "m.deezer.com")
     private val DEEZER_SHORT_HOSTS = setOf("dzr.page.link", "deezer.page.link", "link.deezer.com")
 
+    /** Services read from their public page's embedded track list. */
+    private val GENERIC_HOSTS = setOf(
+        "tidal.com", "www.tidal.com", "listen.tidal.com",
+        "music.amazon.com", "music.amazon.es", "music.amazon.com.mx", "music.amazon.co.uk",
+        "soundcloud.com", "www.soundcloud.com", "on.soundcloud.com",
+        "napster.com", "www.napster.com", "web.napster.com",
+        "anghami.com", "www.anghami.com", "play.anghami.com",
+        "boomplay.com", "www.boomplay.com",
+        "jiosaavn.com", "www.jiosaavn.com",
+        "gaana.com", "www.gaana.com",
+        "bandcamp.com",
+    )
+
+    private fun isGenericPlaylistUrl(url: HttpUrl): Boolean {
+        val host = url.host.lowercase()
+        if (host in GENERIC_HOSTS || host.endsWith(".bandcamp.com")) return true
+        // Any other service's share link whose path names a playlist or album.
+        val path = url.encodedPath.lowercase()
+        return "/playlist" in path || "/album" in path || "/sets/" in path
+    }
+
     private val URL_IN_TEXT = Regex("""(?:spotify:playlist:[A-Za-z0-9]{22}|https?://\S+)""", RegexOption.IGNORE_CASE)
     private val TRAILING_PUNCTUATION = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '>', '"', '\'')
 
@@ -87,7 +108,8 @@ object PlaylistLinkImporter {
         return isApplePlaylistUrl(url) ||
             extractQobuzPlaylistId(url) != null ||
             extractDeezerPlaylistId(url) != null ||
-            host in DEEZER_SHORT_HOSTS
+            host in DEEZER_SHORT_HOSTS ||
+            isGenericPlaylistUrl(url)
     }
 
     /**
@@ -104,6 +126,23 @@ object PlaylistLinkImporter {
         progress: (Int, Int) -> Unit,
     ): Preview {
         val cleaned = extractSupportedUrl(link) ?: link.trim()
+        if (extractSupportedUrl(link) == null) {
+            // A shared plain-text track list from any local music app.
+            val textTracks = GenericPlaylistPage.parseTextList(link)
+            require(textTracks.isNotEmpty()) {
+                "Enter a playlist link, or paste a track list (one Title - Artist per line)."
+            }
+            return resolvePreview(
+                title = "Imported playlist",
+                tracks = textTracks,
+                partial = false,
+                coverUrl = null,
+                sourceKey = null,
+                language = language,
+                progress = progress,
+                knownSongsFor = knownSongsFor,
+            )
+        }
         val spotify = SpotifyImporter.extractPlaylistId(cleaned)
         if (spotify != null) {
             val fetched = SpotifyImporter.fetchPlaylistTracksDetailed(spotify)
@@ -190,8 +229,32 @@ object PlaylistLinkImporter {
             )
         }
 
-        require(isApplePlaylistUrl(url)) {
-            "Enter an Apple Music, Deezer, Qobuz, Spotify, or YouTube Music playlist link."
+        if (!isApplePlaylistUrl(url)) {
+            require(isGenericPlaylistUrl(url)) {
+                "Enter a playlist link from Spotify, YouTube Music, Apple Music, Deezer, Qobuz, Tidal, Amazon Music, SoundCloud or another music service."
+            }
+            val html = withContext(Dispatchers.IO) {
+                Http.client.newCall(
+                    Request.Builder().url(url)
+                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36")
+                        .build(),
+                ).execute().use {
+                    check(it.isSuccessful) { "Playlist page unavailable (HTTP ${it.code})." }
+                    it.body?.string().orEmpty()
+                }
+            }
+            val parsed = GenericPlaylistPage.parse(html, host)
+                ?: error("No readable tracks on that page. The playlist may be private.")
+            return resolvePreview(
+                title = parsed.title,
+                tracks = parsed.tracks,
+                partial = false,
+                coverUrl = parsed.coverUrl,
+                sourceKey = "$host:${url.encodedPath}",
+                language = language,
+                progress = progress,
+                knownSongsFor = knownSongsFor,
+            )
         }
         val html = withContext(Dispatchers.IO) {
             Http.client.newCall(Request.Builder().url(url).build()).execute().use {

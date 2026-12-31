@@ -766,7 +766,7 @@ private fun HomeTitle(
         Icon(
             painter = painterResource(Res.drawable.ic_logo),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground,
+            tint = Color.Unspecified,
             modifier = logoModifier,
         )
         // "Listen now" is hidden for now; the wordmark above stays.
