@@ -118,6 +118,7 @@ import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.player.QueueBulkAction
 import com.music.bitchord.ui.player.QueueSongPreview
+import com.music.bitchord.ui.player.VisualizerStrip
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.screens.SettingsCategory
 import com.music.bitchord.ui.utils.guardSheetFromContentTouches
@@ -473,6 +474,37 @@ internal fun AppNowPlayingContent(
         fullVideoMode = shell.fullVideoMode,
         fullVideoSearching = shell.fullVideoSearching,
         onExitVideoMode = { shell.fullVideoMode = false },
+        versionPill = if (localOnly) null else {
+            val action = player.song?.let { playbackVersionAction(it, activeCompanionId != null) }
+            PlayerVersionPill(
+                pictureShowing = shell.fullVideoMode ||
+                    action == com.music.bitchord.playback.VersionDisplayAction.HIDE_PICTURE ||
+                    action == com.music.bitchord.playback.VersionDisplayAction.HIDE_NATIVE_PICTURE,
+                enabled = action != null && !shell.switchingAudioVersion,
+                onShowAudio = {
+                    val current = player.song
+                    if (current != null && action != null) {
+                        handleSongVersionToggle(action, displayedSong, current, partyState.inParty, context, scope, shell, controller, actions)
+                    }
+                },
+                onShowVideo = {
+                    val current = player.song
+                    if (current != null && action != null) {
+                        handleSongVersionToggle(action, displayedSong, current, partyState.inParty, context, scope, shell, controller, actions)
+                    }
+                },
+            )
+        },
+        visualizer = {
+            val style by AppSettings.visualizerStyle.collectAsStateWithLifecycle()
+            val reduceAnim by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+            VisualizerStrip(
+                style = style,
+                isPlaying = player.isPlaying,
+                reduceAnimation = reduceAnim,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+            )
+        },
         playedBy = playedBy,
         accountName = account?.name,
         windowWidth = windowWidth,

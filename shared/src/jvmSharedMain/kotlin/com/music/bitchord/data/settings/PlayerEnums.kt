@@ -29,6 +29,9 @@ enum class AudioQuality(
 
 enum class NowPlayingLayout { DEFAULT, VINYL, POSTER, TAPE_DECK, SPEAKER }
 
+/** The drawn style of the player's live visualizer strip. */
+enum class VisualizerStyle { OFF, BARS, MIRROR_BARS, LED, CURVE, RTA, SPECTROGRAM, OSCILLOSCOPE }
+
 /** The drawn style of the player's progress bar. */
 enum class SeekbarStyle { CAPSULE, BOLD, CLASSIC }
 
