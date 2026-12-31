@@ -21,6 +21,8 @@ data class LocalPlaylist(
     val title: String,
     val songs: List<Song>,
     val coverUrl: String? = null,
+    /** Source playlist identity ("spotify:<id>") when this came from a link import. */
+    val sourceKey: String? = null,
 ) {
     val browseId: String get() = "local:playlist:$id"
 }
@@ -177,7 +179,8 @@ object LocalPlaylistStore {
                     songs.add(parseSong(songsArray.getJSONObject(j)))
                 }
                 val coverUrl = obj.optNullableString("coverUrl")
-                list.add(LocalPlaylist(id, title, songs, coverUrl))
+                val sourceKey = obj.optNullableString("sourceKey")
+                list.add(LocalPlaylist(id, title, songs, coverUrl, sourceKey))
             } catch (_: Exception) {
                 skippedMalformedRow = true
             }
@@ -205,11 +208,123 @@ object LocalPlaylistStore {
 
     private val idSequence = java.util.concurrent.atomic.AtomicInteger(0)
 
-    fun savePlaylist(title: String, songs: List<Song>, coverUrl: String? = null): LocalPlaylist {
+    fun savePlaylist(
+        title: String,
+        songs: List<Song>,
+        coverUrl: String? = null,
+        sourceKey: String? = null,
+    ): LocalPlaylist {
         val id = "sp_local_${System.currentTimeMillis()}_${idSequence.incrementAndGet()}"
-        val playlist = LocalPlaylist(id = id, title = title, songs = songs, coverUrl = coverUrl)
+        val playlist = LocalPlaylist(
+            id = id,
+            title = title,
+            songs = songs.distinctBy { it.videoId },
+            coverUrl = coverUrl,
+            sourceKey = sourceKey,
+        )
         mutate { list -> listOf(playlist) + list.filterNot { it.id == id } }
         return playlist
+    }
+
+    /**
+     * The existing imported copy of a source playlist: exact [sourceKey]
+     * match first, else — for copies imported before source keys were
+     * stored — the only imported playlist carrying that exact title.
+     */
+    fun findImported(sourceKey: String?, title: String): LocalPlaylist? {
+        val list = _playlists.value
+        if (!sourceKey.isNullOrBlank()) {
+            list.firstOrNull { it.sourceKey == sourceKey }?.let { return it }
+        }
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return null
+        val byTitle = list.filter {
+            it.id.startsWith("sp_local_") && it.title.trim().equals(cleanTitle, ignoreCase = true)
+        }
+        return byTitle.singleOrNull()
+    }
+
+    data class UpsertResult(
+        val playlist: LocalPlaylist,
+        /** Songs this import added that the existing copy did not have. */
+        val addedCount: Int,
+        val created: Boolean,
+    )
+
+    /**
+     * Saves an imported playlist, updating the existing copy when there is
+     * one instead of creating a duplicate: only songs whose videoId is not
+     * already there are appended, existing order is kept, and title, cover
+     * and source key are refreshed.
+     */
+    fun upsertImportedPlaylist(
+        title: String,
+        songs: List<Song>,
+        coverUrl: String? = null,
+        sourceKey: String? = null,
+    ): UpsertResult {
+        val uniqueSongs = songs.distinctBy { it.videoId }
+        val existing = findImported(sourceKey, title)
+        if (existing == null) {
+            val created = savePlaylist(title, uniqueSongs, coverUrl, sourceKey)
+            return UpsertResult(created, addedCount = created.songs.size, created = true)
+        }
+        var addedCount = 0
+        var updatedPlaylist = existing
+        mutate { list ->
+            list.map { playlist ->
+                if (playlist.id != existing.id) {
+                    playlist
+                } else {
+                    val merged = playlist.songs.toMutableList()
+                    val indexByVideoId = HashMap<String, Int>()
+                    val indexBySourceTag = HashMap<String, Int>()
+                    merged.forEachIndexed { index, song ->
+                        indexByVideoId.putIfAbsent(song.videoId, index)
+                        song.setVideoId?.takeIf { it.startsWith("sp:") }
+                            ?.let { indexBySourceTag.putIfAbsent(it, index) }
+                    }
+                    var added = 0
+                    for (song in uniqueSongs) {
+                        val placeholderIndex = song.setVideoId
+                            ?.takeIf { it.startsWith("sp:") }
+                            ?.let { indexBySourceTag[it] }
+                        when {
+                            // A track that was an unresolved placeholder and
+                            // now matched takes the placeholder's place, in
+                            // the same position, instead of duplicating.
+                            placeholderIndex != null &&
+                                merged[placeholderIndex].videoId != song.videoId &&
+                                (merged[placeholderIndex].videoId.startsWith("sp-miss:") ||
+                                    merged[placeholderIndex].videoId.startsWith("sp:")) &&
+                                !song.videoId.startsWith("sp-miss:") -> {
+                                merged[placeholderIndex] = song
+                                indexByVideoId[song.videoId] = placeholderIndex
+                                added++
+                            }
+                            song.videoId in indexByVideoId -> Unit
+                            placeholderIndex != null -> Unit
+                            else -> {
+                                indexByVideoId[song.videoId] = merged.size
+                                song.setVideoId?.takeIf { it.startsWith("sp:") }
+                                    ?.let { indexBySourceTag.putIfAbsent(it, merged.size) }
+                                merged.add(song)
+                                added++
+                            }
+                        }
+                    }
+                    addedCount = added
+                    updatedPlaylist = playlist.copy(
+                        title = title.trim().ifBlank { playlist.title },
+                        songs = merged,
+                        coverUrl = coverUrl ?: playlist.coverUrl,
+                        sourceKey = sourceKey ?: playlist.sourceKey,
+                    )
+                    updatedPlaylist
+                }
+            }
+        }
+        return UpsertResult(updatedPlaylist, addedCount = addedCount, created = false)
     }
 
     fun deletePlaylist(id: String) {
@@ -254,6 +369,42 @@ object LocalPlaylistStore {
             }
         }
         return addedCount
+    }
+
+    /**
+     * Replaces one row (an unresolved placeholder that just matched) with
+     * [replacement], keeping its position. Returns false when the row is
+     * gone or the replacement is already in the playlist.
+     */
+    fun replaceSong(browseId: String, target: Song, replacement: Song): Boolean {
+        val cleanId = browseId.removePrefix("local:playlist:").removePrefix("VL")
+        var replaced = false
+        mutate { list ->
+            list.map { playlist ->
+                if (playlist.id != cleanId && playlist.id != browseId && playlist.browseId != browseId) {
+                    return@map playlist
+                }
+                val index = playlist.songs.indexOfFirst {
+                    it.videoId == target.videoId &&
+                        (target.setVideoId == null || it.setVideoId == target.setVideoId)
+                }
+                if (index < 0) return@map playlist
+                if (playlist.songs.any { it.videoId == replacement.videoId }) {
+                    // Already present elsewhere: drop the placeholder row.
+                    replaced = true
+                    return@map playlist.copy(
+                        songs = playlist.songs.filterIndexed { i, _ -> i != index },
+                    )
+                }
+                replaced = true
+                playlist.copy(
+                    songs = playlist.songs.mapIndexed { i, song ->
+                        if (i == index) replacement else song
+                    },
+                )
+            }
+        }
+        return replaced
     }
 
     /**
@@ -345,6 +496,7 @@ object LocalPlaylistStore {
                 pObj.put("id", playlist.id)
                 pObj.put("title", playlist.title)
                 playlist.coverUrl?.let { pObj.put("coverUrl", it) }
+                playlist.sourceKey?.let { pObj.put("sourceKey", it) }
                 val songsArray = JSONArray()
                 for (song in playlist.songs) {
                     val sObj = JSONObject()

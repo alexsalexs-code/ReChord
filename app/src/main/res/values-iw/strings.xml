@@ -1385,6 +1385,9 @@
     <string name="spotify_import_description">הדביקו קישור לפלייליסט ציבורי. השירים יותאמו ב-YouTube Music.</string>
     <string name="spotify_import_description_local">הדביקו קישור לפלייליסט ציבורי. השירים יותאמו ב-YouTube Music ויישמרו במכשיר זה.</string>
     <string name="spotify_import_done">„%1$s” יובאה</string>
+    <string name="playlist_link_update_summary">%1$d tracks · %2$d new · %3$d already in your playlist</string>
+    <string name="spotify_import_updated">Updated '%1$s': %2$d new songs added</string>
+    <string name="spotify_import_up_to_date">'%1$s' is already up to date, no new songs</string>
     <string name="spotify_import_empty_playlist">אין שירים בפלייליסט זה</string>
     <string name="spotify_import_failed">ייבוא הפלייליסט נכשל: %1$s</string>
     <string name="spotify_import_fetching">קורא את הפלייליסט של Spotify…</string>

@@ -36,6 +36,10 @@ data class SpotifyImportTrack(
     val artist: String,
     val durationMs: Long? = null,
     val directFallbackSong: Song? = null,
+    /** The source service's own track id, when it gave one; the exact dedupe key. */
+    val sourceTrackId: String? = null,
+    val album: String? = null,
+    val imageUrl: String? = null,
 )
 
 /** The result of fetching a Spotify playlist's metadata and tracks. */
@@ -112,6 +116,9 @@ object SpotifyImporter {
                             title = track.title,
                             artist = track.artist,
                             durationMs = track.durationMs.takeIf { it > 0 }?.toLong(),
+                            sourceTrackId = track.id.takeIf { it.isNotBlank() },
+                            album = track.album,
+                            imageUrl = track.imageUrl,
                         )
                     }
                     return@withContext SpotifyFetchResult(
@@ -182,12 +189,16 @@ object SpotifyImporter {
                     }
                     ?: ""
                 val durationMs = obj["duration"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 }
+                val sourceTrackId = (obj["uri"]?.jsonPrimitive?.contentOrNull
+                    ?: obj["id"]?.jsonPrimitive?.contentOrNull)
+                    ?.substringAfterLast(":")?.takeIf { it.isNotBlank() }
                 if (title.isNotBlank()) {
                     tracks.add(
                         SpotifyImportTrack(
                             title = title.trim(),
                             artist = subtitle.trim(),
                             durationMs = durationMs,
+                            sourceTrackId = sourceTrackId,
                         ),
                     )
                 }
@@ -445,7 +456,19 @@ object SpotifyImporter {
                     ?.let { it["totalMilliseconds"] as? JsonPrimitive }
                     ?.longOrNull
                     ?.takeIf { it > 0 }
-                out.add(SpotifyImportTrack(title = title, artist = artist, durationMs = durationMs))
+                val sourceTrackId = (data["uri"]?.jsonPrimitive?.contentOrNull
+                    ?: data["_uri"]?.jsonPrimitive?.contentOrNull)
+                    ?.substringAfterLast(":")?.takeIf { it.isNotBlank() }
+                val album = data["albumOfTrack"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull
+                out.add(
+                    SpotifyImportTrack(
+                        title = title,
+                        artist = artist,
+                        durationMs = durationMs,
+                        sourceTrackId = sourceTrackId,
+                        album = album,
+                    ),
+                )
             }
             val total = content["totalCount"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: break
             offset += items.size
@@ -459,7 +482,7 @@ object SpotifyImporter {
     }
 
     private const val MATCH_CONCURRENCY = 8
-    private const val MAX_MATCH_CACHE_ENTRIES = 500
+    private const val MAX_MATCH_CACHE_ENTRIES = 5_000
 
     private val positiveMatchCache: MutableMap<String, Song> = Collections.synchronizedMap(
         object : LinkedHashMap<String, Song>(64, 0.75f, true) {
@@ -482,19 +505,38 @@ object SpotifyImporter {
         "${track.title.trim().lowercase()}|${track.artist.trim().lowercase()}|${track.durationMs.takeIf { it > 0 }?.div(1000) ?: -1}|"
 
     /**
-     * Resolves a list of tracks to full Song objects using Innertube search.
+     * One row per distinct source track, first occurrence kept. Playlists
+     * routinely carry the same song twice (added again months later); importing
+     * both rows is what made imported playlists repeat songs.
+     */
+    internal fun dedupeTracks(tracks: List<SpotifyImportTrack>): List<SpotifyImportTrack> {
+        val seen = HashSet<String>()
+        return tracks.filter { track ->
+            val key = track.sourceTrackId?.takeIf { it.isNotBlank() }?.let { "id:$it" }
+                ?: "meta:${track.title.trim().lowercase()}|${track.artist.trim().lowercase()}|${track.durationMs?.div(1000) ?: -1}"
+            seen.add(key)
+        }
+    }
+
+    /**
+     * Resolves tracks to full Song objects using Innertube search, one result
+     * per distinct track in source order (null = no match found).
      * Optionally filters or prioritizes matches by specified [language].
-     * Uses bounded concurrency (8), per-run deduplication, and an in-memory
-     * positive match cache without loosening strict matching rules.
+     * Uses the same multi-query cascade as the Spotify library sync
+     * ([matchTrackWith]: Songs, Videos, secondary-artist/album/title
+     * fallbacks, then All) — the old single-query pass left hundreds of
+     * tracks unmatched on large playlists. Bounded concurrency (8),
+     * per-run deduplication, and an in-memory positive match cache.
      * Reports real-time progress via [onProgress].
      */
-    suspend fun resolveToSongs(
+    suspend fun resolveTracks(
         tracks: List<SpotifyImportTrack>,
         language: String? = null,
         allowLooseMatches: Boolean = false,
         onProgress: (completed: Int, total: Int) -> Unit,
-    ): Pair<List<Song>, List<SpotifyImportTrack>> = coroutineScope {
-        val total = tracks.size
+    ): List<Pair<SpotifyImportTrack, Song?>> = coroutineScope {
+        val distinctTracks = dedupeTracks(tracks)
+        val total = distinctTracks.size
         val completedCount = AtomicInteger(0)
         val semaphore = Semaphore(MATCH_CONCURRENCY)
 
@@ -508,10 +550,15 @@ object SpotifyImporter {
             "Tamil", "Telugu", "Kannada", "Malayalam", "Hindi",
             "English", "Punjabi", "Marathi", "Bengali", "Bhojpuri", "Gujarati"
         )
+        val conflictingLangs = if (cleanLang != null) {
+            knownLanguages.filter { !it.equals(cleanLang, ignoreCase = true) }
+        } else {
+            emptyList()
+        }
 
         val inFlight = ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Song?>>()
 
-        val deferredResults = tracks.map { track ->
+        val deferredResults = distinctTracks.map { track ->
             val key = matchCacheKey(track, cleanLang)
             async(Dispatchers.IO) {
                 val cached = if (!allowLooseMatches) positiveMatchCache[key] else null
@@ -521,63 +568,52 @@ object SpotifyImporter {
                     val sharedSearch = inFlight.computeIfAbsent(key) {
                         async(Dispatchers.IO) {
                             semaphore.withPermit {
-                                val target = TrackMatcher.Target(
+                                var firstSongCandidate: Song? = null
+                                val spotifyTrack = SpotifyTrack(
+                                    id = track.sourceTrackId.orEmpty(),
                                     title = track.title,
                                     artist = track.artist,
-                                    durationSec = track.durationMs?.div(1000)?.toInt(),
+                                    album = track.album,
+                                    durationMs = track.durationMs?.toInt() ?: 0,
+                                    imageUrl = track.imageUrl,
                                 )
-                                val baseQuery = searchQueryFor(target, track.title, track.artist)
-                                val query = if (cleanLang != null) "$baseQuery $cleanLang".trim() else baseQuery
-
-                                val songResult = YtMusicRepository.search(query, SearchFilter.SONGS)
-                                val candidates = songResult.getOrNull()
-                                    ?.filterIsInstance<SearchResult.Track>()
-                                    ?.map { it.song }
-                                    .orEmpty()
-
-                                val conflictingLangs = if (cleanLang != null) {
-                                    knownLanguages.filter { !it.equals(cleanLang, ignoreCase = true) }
-                                } else {
-                                    emptyList()
-                                }
-                                fun filterLanguage(list: List<Song>): List<Song> {
-                                    if (conflictingLangs.isEmpty()) return list
-                                    return list.filter { candidate ->
-                                        val meta = "${candidate.title} ${candidate.artist} ${candidate.albumName.orEmpty()}".lowercase()
-                                        !conflictingLangs.any {
-                                            meta.contains("(${it.lowercase()})") ||
-                                            meta.contains("${it.lowercase()} version") ||
-                                            meta.contains("${it.lowercase()} song")
+                                val strict = try {
+                                    matchTrackWith(spotifyTrack) { query, filter ->
+                                        val effectiveQuery = if (cleanLang != null) "$query $cleanLang".trim() else query
+                                        val result = YtMusicRepository.search(effectiveQuery, filter)
+                                        result.map { results ->
+                                            val filtered = if (conflictingLangs.isEmpty()) {
+                                                results
+                                            } else {
+                                                results.filter { candidate ->
+                                                    val song = (candidate as? SearchResult.Track)?.song
+                                                        ?: return@filter true
+                                                    val meta = "${song.title} ${song.artist} ${song.albumName.orEmpty()}".lowercase()
+                                                    !conflictingLangs.any {
+                                                        meta.contains("(${it.lowercase()})") ||
+                                                        meta.contains("${it.lowercase()} version") ||
+                                                        meta.contains("${it.lowercase()} song")
+                                                    }
+                                                }
+                                            }
+                                            if (firstSongCandidate == null && filter == SearchFilter.SONGS) {
+                                                firstSongCandidate = filtered
+                                                    .filterIsInstance<SearchResult.Track>()
+                                                    .firstOrNull()?.song
+                                            }
+                                            filtered
                                         }
                                     }
-                                }
-
-                                val nonConflictingCandidates = filterLanguage(candidates)
-                                val strictSongMatch = TrackMatcher.best(nonConflictingCandidates, target)
-
-                                // Only fall back to YouTube Videos when the official Songs search succeeded
-                                // cleanly (never swap in a video because of a transient Songs timeout).
-                                val strictVideoMatch = if (strictSongMatch == null && songResult.isSuccess) {
-                                    val videoResult = YtMusicRepository.search(query, SearchFilter.VIDEOS)
-                                    val videoCandidates = videoResult.getOrNull()
-                                        ?.filterIsInstance<SearchResult.Track>()
-                                        ?.map { it.song }
-                                        .orEmpty()
-                                    if (videoResult.isSuccess && videoCandidates.isNotEmpty()) {
-                                        TrackMatcher.bestVideoFallback(filterLanguage(videoCandidates), target)
-                                    } else {
-                                        null
-                                    }
-                                } else {
+                                } catch (cancel: CancellationException) {
+                                    throw cancel
+                                } catch (_: Exception) {
+                                    // A failed search leaves the track unmatched
+                                    // (kept as a placeholder) instead of failing
+                                    // the whole import.
                                     null
                                 }
-
-                                val resolved = strictSongMatch
-                                    ?: strictVideoMatch
-                                    ?: nonConflictingCandidates.firstOrNull().takeIf { allowLooseMatches }
-                                    ?: TrackMatcher.best(candidates, target).takeIf { cleanLang != null }
-                                    ?: candidates.firstOrNull().takeIf { allowLooseMatches }
-
+                                val resolved = strict
+                                    ?: firstSongCandidate.takeIf { allowLooseMatches }
                                 if (resolved != null && !allowLooseMatches) {
                                     positiveMatchCache[key] = resolved
                                 }
@@ -588,22 +624,35 @@ object SpotifyImporter {
                     sharedSearch.await()
                 }
 
-                val matchedSong = ytMatch ?: track.directFallbackSong
+                val matchedSong = (ytMatch ?: track.directFallbackSong)?.let { song ->
+                    if (song.thumbnailUrl == null && track.imageUrl != null) {
+                        song.copy(thumbnailUrl = track.imageUrl)
+                    } else {
+                        song
+                    }
+                }
                 val done = completedCount.incrementAndGet()
                 onProgress(done, total)
-
-                if (matchedSong != null) {
-                    Pair(matchedSong, null)
-                } else {
-                    Pair(null, track)
-                }
+                Pair(track, matchedSong)
             }
         }
 
-        val results = deferredResults.awaitAll()
-        val songs = results.mapNotNull { it.first }
-        val unmatched = results.mapNotNull { it.second }
+        deferredResults.awaitAll()
+    }
 
-        Pair(songs, unmatched)
+    /**
+     * Resolves a list of tracks to full Song objects using Innertube search.
+     * Songs are deduplicated by videoId, first occurrence kept.
+     */
+    suspend fun resolveToSongs(
+        tracks: List<SpotifyImportTrack>,
+        language: String? = null,
+        allowLooseMatches: Boolean = false,
+        onProgress: (completed: Int, total: Int) -> Unit,
+    ): Pair<List<Song>, List<SpotifyImportTrack>> {
+        val results = resolveTracks(tracks, language, allowLooseMatches, onProgress)
+        val songs = results.mapNotNull { it.second }.distinctBy { it.videoId }
+        val unmatched = results.filter { it.second == null }.map { it.first }
+        return Pair(songs, unmatched)
     }
 }

@@ -379,4 +379,94 @@ class LocalPlaylistStoreReorderTest {
             }
         }
     }
+
+    @Test
+    fun upsertImportedPlaylistUpdatesExistingCopyWithOnlyNewSongs() {
+        val a = song("a")
+        val b = song("b")
+        val first = LocalPlaylistStore.upsertImportedPlaylist(
+            title = "Canciones chidas",
+            songs = listOf(a, b, a),
+            coverUrl = "cover1",
+            sourceKey = "spotify:abc",
+        )
+        assertTrue(first.created)
+        assertEquals(2, first.addedCount)
+        assertEquals(listOf("a", "b"), first.playlist.songs.map { it.videoId })
+
+        val c = song("c")
+        val second = LocalPlaylistStore.upsertImportedPlaylist(
+            title = "Canciones chidas",
+            songs = listOf(a, b, c),
+            coverUrl = "cover2",
+            sourceKey = "spotify:abc",
+        )
+        assertFalse(second.created)
+        assertEquals(1, second.addedCount)
+        assertEquals(first.playlist.id, second.playlist.id)
+        assertEquals(listOf("a", "b", "c"), second.playlist.songs.map { it.videoId })
+        assertEquals("cover2", second.playlist.coverUrl)
+        assertEquals(1, LocalPlaylistStore.playlists.value.size)
+
+        // Re-importing with nothing new adds nothing and creates no duplicate.
+        val third = LocalPlaylistStore.upsertImportedPlaylist(
+            title = "Canciones chidas",
+            songs = listOf(a, b, c),
+            sourceKey = "spotify:abc",
+        )
+        assertFalse(third.created)
+        assertEquals(0, third.addedCount)
+        assertEquals(1, LocalPlaylistStore.playlists.value.size)
+    }
+
+    @Test
+    fun upsertFindsLegacyCopyByUniqueTitleAndStampsSourceKey() {
+        val legacy = LocalPlaylistStore.savePlaylist("Mi playlist", listOf(song("a")))
+        val result = LocalPlaylistStore.upsertImportedPlaylist(
+            title = "Mi playlist",
+            songs = listOf(song("a"), song("b")),
+            sourceKey = "spotify:legacy",
+        )
+        assertFalse(result.created)
+        assertEquals(legacy.id, result.playlist.id)
+        assertEquals(1, result.addedCount)
+        assertEquals("spotify:legacy", result.playlist.sourceKey)
+        assertEquals(
+            "spotify:legacy",
+            LocalPlaylistStore.findImported("spotify:legacy", "Otro título")?.sourceKey,
+        )
+    }
+
+    @Test
+    fun upsertReplacesPlaceholderWhenTrackLaterMatches() {
+        val placeholder = Song(
+            videoId = "sp-miss:xyz",
+            title = "Song X",
+            artist = "Artist",
+            thumbnailUrl = null,
+            setVideoId = "sp:xyz",
+        )
+        val first = LocalPlaylistStore.upsertImportedPlaylist(
+            title = "Mix",
+            songs = listOf(song("a"), placeholder),
+            sourceKey = "spotify:mix",
+        )
+        assertEquals(listOf("a", "sp-miss:xyz"), first.playlist.songs.map { it.videoId })
+
+        val matched = Song(
+            videoId = "real1",
+            title = "Song X",
+            artist = "Artist",
+            thumbnailUrl = null,
+            setVideoId = "sp:xyz",
+        )
+        val second = LocalPlaylistStore.upsertImportedPlaylist(
+            title = "Mix",
+            songs = listOf(song("a"), matched),
+            sourceKey = "spotify:mix",
+        )
+        assertEquals(1, second.addedCount)
+        assertEquals(listOf("a", "real1"), second.playlist.songs.map { it.videoId })
+        assertEquals(1, LocalPlaylistStore.playlists.value.size)
+    }
 }

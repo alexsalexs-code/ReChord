@@ -55,6 +55,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.spotify.LocalPlaylistStore
 import com.music.bitchord.data.spotify.PlaylistLinkImporter
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -93,7 +94,7 @@ fun SpotifyImportAlert(
     signedIn: Boolean,
     initialLink: String? = null,
     /** Called once the user confirms saving; [privacy] is meaningful only when saving to YouTube Music. */
-    onImported: (title: String, privacy: PlaylistPrivacy, songs: List<Song>, saveLocally: Boolean, coverUrl: String?) -> Unit,
+    onImported: (title: String, privacy: PlaylistPrivacy, songs: List<Song>, saveLocally: Boolean, coverUrl: String?, sourceKey: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -161,7 +162,13 @@ fun SpotifyImportAlert(
         activeJob = scope.launch {
             val thisJob = coroutineContext[Job]
             try {
-                val result = PlaylistLinkImporter.load(cleaned, effectiveLanguage()) { done, total ->
+                val result = PlaylistLinkImporter.load(
+                    cleaned,
+                    effectiveLanguage(),
+                    knownSongsFor = { sourceKey, title ->
+                        LocalPlaylistStore.findImported(sourceKey, title)?.songs.orEmpty()
+                    },
+                ) { done, total ->
                     val prev = highestDone.getAndAccumulate(done, ::maxOf)
                     if (done > prev) {
                         scope.launch(Dispatchers.Main.immediate) {
@@ -221,9 +228,11 @@ fun SpotifyImportAlert(
                     }
                 }
                 if (activeJob === thisJob) {
+                    val mergedSongs = (current.songs + rescued).distinctBy { it.videoId }
                     preview = current.copy(
-                        songs = (current.songs + rescued).distinctBy { it.videoId },
+                        songs = mergedSongs,
                         missed = stillMissed,
+                        newlyMatched = current.newlyMatched + (mergedSongs.size - current.songs.size),
                     )
                     status = null
                 }
@@ -284,7 +293,16 @@ fun SpotifyImportAlert(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = status ?: stringResource(R.string.playlist_link_track_count, result.songs.size),
+                        text = status ?: if (result.alreadyKnown > 0) {
+                            stringResource(
+                                R.string.playlist_link_update_summary,
+                                result.totalTracks,
+                                result.newlyMatched,
+                                result.alreadyKnown,
+                            )
+                        } else {
+                            stringResource(R.string.playlist_link_track_count, result.totalTracks)
+                        },
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                         color = when {
                             failed -> MaterialTheme.colorScheme.error
@@ -618,7 +636,7 @@ fun SpotifyImportAlert(
                         .clickable(enabled = primaryEnabled) {
                             if (result != null) {
                                 val finalTitle = editableTitle.trim().ifBlank { result.title }
-                                onImported(finalTitle, privacy, result.songs, saveLocally, result.coverUrl)
+                                onImported(finalTitle, privacy, result.songs, saveLocally, result.coverUrl, result.sourceKey)
                                 onDismiss()
                             } else {
                                 start()
