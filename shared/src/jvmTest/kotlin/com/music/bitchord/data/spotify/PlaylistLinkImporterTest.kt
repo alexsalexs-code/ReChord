@@ -1,5 +1,6 @@
 package com.music.bitchord.data.spotify
 
+import com.music.bitchord.data.model.Song
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -95,5 +96,58 @@ class PlaylistLinkImporterTest {
             PlaylistLinkImporter.parseDeezerPlaylist(privateBody)
         }
         assertTrue(err.message.orEmpty().contains("private", ignoreCase = true))
+    }
+
+    @Test
+    fun dedupeTracksKeepsFirstOccurrenceBySourceIdAndMetadata() {
+        val tracks = listOf(
+            SpotifyImportTrack("Song A", "Artist", 200_000, sourceTrackId = "aaa"),
+            SpotifyImportTrack("Song B", "Artist", 180_000, sourceTrackId = "bbb"),
+            SpotifyImportTrack("Song A", "Artist", 200_000, sourceTrackId = "aaa"),
+            SpotifyImportTrack("Song C", "Artist", 190_000),
+            SpotifyImportTrack("Song C", "Artist", 190_000),
+        )
+        assertEquals(
+            listOf("Song A", "Song B", "Song C"),
+            SpotifyImporter.dedupeTracks(tracks).map { it.title },
+        )
+    }
+
+    @Test
+    fun partitionKnownSkipsTracksAlreadyInExistingCopy() {
+        val knownSongs = listOf(
+            Song(videoId = "v1", title = "Blinding Lights", artist = "The Weeknd", thumbnailUrl = null, durationText = "3:20"),
+            Song(videoId = "v2", title = "Tagged Song", artist = "Someone", thumbnailUrl = null, setVideoId = "sp:xyz"),
+        )
+        val tracks = listOf(
+            SpotifyImportTrack("Blinding Lights", "The Weeknd", 200_000, sourceTrackId = "t1"),
+            SpotifyImportTrack("Tagged Song (Remastered)", "Someone", 210_000, sourceTrackId = "xyz"),
+            SpotifyImportTrack("Brand New", "New Artist", 180_000, sourceTrackId = "t3"),
+            // Same title as a known song but a different artist is not known.
+            SpotifyImportTrack("Blinding Lights", "Cover Band", 200_000, sourceTrackId = "t4"),
+        )
+        val (known, unknown) = PlaylistLinkImporter.partitionKnown(tracks, knownSongs)
+        assertEquals(listOf("v1", "v2"), known.map { it.second.videoId })
+        assertEquals(listOf("Brand New", "Blinding Lights"), unknown.map { it.title })
+        assertEquals("Cover Band", unknown[1].artist)
+    }
+
+    @Test
+    fun placeholderKeepsUnmatchedTrackMetadata() {
+        val placeholder = PlaylistLinkImporter.placeholderSong(
+            SpotifyImportTrack(
+                title = "Lost on You",
+                artist = "LP",
+                durationMs = 268_000,
+                sourceTrackId = "abc123",
+                album = "Death Valley",
+                imageUrl = "https://img.example/cover.jpg",
+            ),
+        )
+        assertEquals("sp-miss:abc123", placeholder.videoId)
+        assertEquals("sp:abc123", placeholder.setVideoId)
+        assertEquals("Lost on You", placeholder.title)
+        assertEquals("4:28", placeholder.durationText)
+        assertEquals("Death Valley", placeholder.albumName)
     }
 }
