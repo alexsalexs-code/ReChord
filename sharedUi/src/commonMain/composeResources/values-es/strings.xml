@@ -302,4 +302,8 @@
     <string name="stopping_after_this_song">Se detendrá tras esta canción</string>
     <string name="stopping_after_track">Se detendrá tras %1$s</string>
     <string name="cancel_stop_after">Cancelar detención tras pista</string>
+    <string name="layout_redrex_lava">RedRex Lava</string>
+    <string name="layout_redrex_jungle">RedRex Selva</string>
+    <string name="layout_redrex_neon">RedRex Neón</string>
+    <string name="layout_redrex_fossil">RedRex Fósil</string>
 </resources>

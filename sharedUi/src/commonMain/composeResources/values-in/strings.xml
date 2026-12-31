@@ -302,4 +302,8 @@
     <string name="stopping_after_this_song">Berhenti setelah lagu ini</string>
     <string name="stopping_after_track">Berhenti setelah %1$s</string>
     <string name="cancel_stop_after">Batalkan berhenti setelah lagu</string>
+    <string name="layout_redrex_lava">RedRex Lava</string>
+    <string name="layout_redrex_jungle">RedRex Jungle</string>
+    <string name="layout_redrex_neon">RedRex Neon</string>
+    <string name="layout_redrex_fossil">RedRex Fossil</string>
 </resources>

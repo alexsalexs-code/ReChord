@@ -421,6 +421,7 @@ fun TvNowPlayingScreen(
                 onSeek = { mediaController?.seekTo(it) },
                 modifier = Modifier.graphicsLayer { alpha = dim },
             )
+            else -> Unit // RedRex phone designs fall back to no TV stage.
         }
 
         AnimatedVisibility(
