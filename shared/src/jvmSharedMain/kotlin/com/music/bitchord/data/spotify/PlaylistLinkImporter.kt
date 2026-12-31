@@ -77,6 +77,7 @@ object PlaylistLinkImporter {
 
     private fun isGenericPlaylistUrl(url: HttpUrl): Boolean {
         val host = url.host.lowercase()
+        if (host in YOUTUBE_HOSTS || host == "youtu.be" || host == "open.spotify.com") return false
         if (host in GENERIC_HOSTS || host.endsWith(".bandcamp.com")) return true
         // Any other service's share link whose path names a playlist or album.
         val path = url.encodedPath.lowercase()
