@@ -2243,4 +2243,7 @@
     <string name="visualizer_oscilloscope">Oscilloscope</string>
     <string name="version_pill_audio">Audio and album cover</string>
     <string name="version_pill_video">Song video</string>
+    <string name="lite_mode">Lite mode</string>
+    <string name="lite_mode_subtitle">Less blur and animation, visualizer off, party/TV options hidden. Turn it off to bring everything back.</string>
+    <string name="lite_mode_auto_subtitle">Lite mode was turned on because this device has little RAM: less blur and animation, visualizer off, party/TV options hidden, so RedRex runs smoothly. Turn it off anytime to bring everything back.</string>
 </resources>

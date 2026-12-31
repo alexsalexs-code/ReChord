@@ -854,6 +854,10 @@ object AppSettings {
 
     /** Drops haze blur (status bar, mini player, bottom fade, lyrics focus) for a solid-fill look. */
     val reduceDynamicBlur = MutableStateFlow(false)
+    /** Lite mode: blur/animation/visualizer off, party/TV options hidden. */
+    val liteMode = MutableStateFlow(false)
+    /** True once when lite mode was auto-enabled on a low-RAM device. */
+    val liteModeAutoNotice = MutableStateFlow(false)
 
     /**
      * Draws the player's glyphs and text, and the dark menus' rows, in plain white
@@ -1425,6 +1429,11 @@ object AppSettings {
             if (isCarMode || isLowRam) {
                 editor.putBoolean(KEY_REDUCE_BLUR, true)
             }
+            if (isLowRam) {
+                editor.putBoolean(KEY_LITE_MODE, true)
+                editor.putBoolean(KEY_REDUCE_ANIMATION, true)
+                editor.putBoolean(KEY_LITE_AUTO_NOTICE, true)
+            }
             editor.apply()
         } else if (!prefs.contains(KEY_LOCAL_MUSIC_SCAN_MODE)) {
             migrateLegacyLocalMusicConfig(context)
@@ -1662,6 +1671,8 @@ object AppSettings {
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, false)
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
+        liteMode.value = prefs.getBoolean(KEY_LITE_MODE, false)
+        liteModeAutoNotice.value = prefs.getBoolean(KEY_LITE_AUTO_NOTICE, false)
         keepScreenOn.value = runCatching {
             KeepScreenOnMode.valueOf(prefs.getString(KEY_KEEP_SCREEN_ON, null) ?: KeepScreenOnMode.OFF.name)
         }.getOrDefault(KeepScreenOnMode.OFF)
@@ -2767,6 +2778,26 @@ object AppSettings {
     fun setDisableBlendEffects(value: Boolean) {
         disableBlendEffects.value = value
         prefs.edit().putBoolean(KEY_DISABLE_BLEND_EFFECTS, value).apply()
+    }
+
+    fun setLiteMode(value: Boolean) {
+        liteMode.value = value
+        val editor = prefs.edit().putBoolean(KEY_LITE_MODE, value)
+        if (value) {
+            reduceDynamicBlur.value = true
+            reduceAnimation.value = true
+            highPerformanceMode.value = false
+            editor.putBoolean(KEY_REDUCE_BLUR, true)
+            editor.putBoolean(KEY_REDUCE_ANIMATION, true)
+            editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
+            setVisualizerStyle(com.music.bitchord.data.settings.VisualizerStyle.OFF)
+        }
+        editor.apply()
+    }
+
+    fun dismissLiteModeAutoNotice() {
+        liteModeAutoNotice.value = false
+        prefs.edit().putBoolean(KEY_LITE_AUTO_NOTICE, false).apply()
     }
 
     fun setReduceDynamicBlur(value: Boolean) {
@@ -4478,6 +4509,8 @@ object AppSettings {
     private const val KEY_VIDEO_SQUARE_ASPECT = "video_square_aspect"
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
+    private const val KEY_LITE_MODE = "lite_mode"
+    private const val KEY_LITE_AUTO_NOTICE = "lite_mode_auto_notice"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"

@@ -1335,8 +1335,8 @@
     <string name="song_cache_unlimited_subtitle">Sin límite. El audio en caché puede crecer hasta llenar tu almacenamiento.</string>
     <string name="clear_song_cache_title">¿Borrar caché de canciones?</string>
     <string name="clear_song_cache_warning">Se eliminarán todas las canciones en caché y la carpeta de canciones en caché quedará vacía. Se volverán a transmitir la próxima vez que las reproduzcas.</string>
-    <string name="import_spotify">Importar de Spotify</string>
-    <string name="import_spotify_subtitle">Desde un enlace de playlist</string>
+    <string name="import_spotify">Importar playlist</string>
+    <string name="import_spotify_subtitle">Spotify, YouTube Music, Apple Music, Deezer, Qobuz, Tidal, Amazon Music, SoundCloud y más, desde un enlace de playlist</string>
     <string name="local_playlist_subtitle">%1$d canciones · En este dispositivo</string>
     <string name="lossless_output_permission_denied">El permiso de dispositivos cercanos está desactivado</string>
     <string name="lossless_output_permission_denied_detail">Toca para abrir Ajustes y permitir dispositivos cercanos; sin él no podemos leer tu códec Bluetooth</string>
@@ -2308,4 +2308,7 @@
     <string name="visualizer_oscilloscope">Osciloscopio</string>
     <string name="version_pill_audio">Audio y portada del álbum</string>
     <string name="version_pill_video">Video de la canción</string>
+    <string name="lite_mode">Modo ligero</string>
+    <string name="lite_mode_subtitle">Menos desenfoque y animación, visualizador apagado, opciones de fiesta/TV ocultas. Apágalo para que todo vuelva.</string>
+    <string name="lite_mode_auto_subtitle">El modo ligero se activó porque este dispositivo tiene poca RAM: menos desenfoque y animación, visualizador apagado y opciones de fiesta/TV ocultas, para que RedRex corra fluido. Puedes apagarlo cuando quieras y todo vuelve.</string>
 </resources>

@@ -258,6 +258,32 @@ internal fun SettingsAppearanceSection(
                         onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
                     )
                 }
+                val liteMode by AppSettings.liteMode.collectAsStateWithLifecycle()
+                val liteAutoNotice by AppSettings.liteModeAutoNotice.collectAsStateWithLifecycle()
+                val liteModeTitle = stringResource(R.string.lite_mode)
+                row(liteModeTitle, "lite", "performance", "ram", "light") {
+                    SettingsRow(
+                        icon = SfIcons.BlurOff,
+                        title = liteModeTitle,
+                        subtitle = stringResource(
+                            if (liteAutoNotice) R.string.lite_mode_auto_subtitle
+                            else R.string.lite_mode_subtitle,
+                        ),
+                        trailing = {
+                            IosSwitch(
+                                checked = liteMode,
+                                onCheckedChange = {
+                                    AppSettings.setLiteMode(it)
+                                    AppSettings.dismissLiteModeAutoNotice()
+                                },
+                            )
+                        },
+                        onClick = {
+                            AppSettings.setLiteMode(!liteMode)
+                            AppSettings.dismissLiteModeAutoNotice()
+                        },
+                    )
+                }
                 val reduceAnimationTitle = stringResource(R.string.reduce_animation)
                 row(reduceAnimationTitle, "motion") {
                     SettingsRow(
