@@ -558,7 +558,10 @@ object SpotifyImporter {
 
         val inFlight = ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Song?>>()
 
-        val deferredResults = distinctTracks.map { track ->
+        // Batches of 200: a 5,000-track playlist must not create 5,000
+        // waiting coroutines at once or the app stutters and can be killed.
+        distinctTracks.chunked(200).flatMap { batch ->
+        val deferredResults = batch.map { track ->
             val key = matchCacheKey(track, cleanLang)
             async(Dispatchers.IO) {
                 val cached = if (!allowLooseMatches) positiveMatchCache[key] else null
@@ -638,6 +641,7 @@ object SpotifyImporter {
         }
 
         deferredResults.awaitAll()
+        }
     }
 
     /**
