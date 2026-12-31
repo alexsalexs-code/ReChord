@@ -54,6 +54,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.spotify.LocalPlaylistStore
 import com.music.bitchord.data.spotify.PlaylistLinkImporter
 import dev.chrisbanes.haze.HazeState
@@ -246,6 +247,62 @@ fun SpotifyImportAlert(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                    }
+
+                    // Source format + download quality choice, with the
+                    // rough space the whole playlist would take to download.
+                    val downloadQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
+                    val sourceFormat = when {
+                        result.sourceKey?.startsWith("spotify:") == true -> "Spotify · Ogg/AAC comprimido"
+                        result.sourceKey?.startsWith("apple:") == true -> "Apple Music · AAC / ALAC"
+                        result.sourceKey?.startsWith("deezer:") == true -> "Deezer · MP3 / FLAC"
+                        result.sourceKey?.startsWith("qobuz:") == true -> "Qobuz · FLAC lossless"
+                        result.sourceKey?.startsWith("youtube:") == true -> "YouTube Music · Opus/AAC"
+                        else -> "Enlace de playlist"
+                    }
+                    val perTrackMb = when (downloadQuality) {
+                        DownloadQuality.STANDARD -> 4
+                        DownloadQuality.HIGH -> 8
+                        DownloadQuality.LOSSLESS -> 35
+                    }
+                    Text(
+                        text = "Formato de origen: $sourceFormat\nDescarga: ${downloadQuality.label} · aprox. ${perTrackMb * result.totalTracks} MB si descargas toda la playlist",
+                        modifier = Modifier.padding(top = 10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            DownloadQuality.STANDARD to "Ligera",
+                            DownloadQuality.HIGH to "Alta",
+                            DownloadQuality.LOSSLESS to "Lossless/FLAC",
+                        ).forEach { (quality, label) ->
+                            val selected = downloadQuality == quality
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceVariant,
+                                    )
+                                    .clickable(enabled = !working) { AppSettings.setDownloadQuality(quality) }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                     if (signedIn) {
                         Spacer(Modifier.height(12.dp))
