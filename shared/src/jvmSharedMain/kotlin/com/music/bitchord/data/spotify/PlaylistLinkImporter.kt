@@ -123,6 +123,8 @@ object PlaylistLinkImporter {
         link: String,
         language: String?,
         knownSongsFor: (sourceKey: String?, title: String) -> List<Song> = { _, _ -> emptyList() },
+        /** Songs already on the phone: a track found locally is used as-is. */
+        localSongs: List<Song> = emptyList(),
         progress: (Int, Int) -> Unit,
     ): Preview {
         val cleaned = extractSupportedUrl(link) ?: link.trim()
@@ -141,6 +143,7 @@ object PlaylistLinkImporter {
                 language = language,
                 progress = progress,
                 knownSongsFor = knownSongsFor,
+                localSongs = localSongs,
             )
         }
         val spotify = SpotifyImporter.extractPlaylistId(cleaned)
@@ -155,6 +158,7 @@ object PlaylistLinkImporter {
                 language = language,
                 progress = progress,
                 knownSongsFor = knownSongsFor,
+                localSongs = localSongs,
             )
         }
 
@@ -210,6 +214,7 @@ object PlaylistLinkImporter {
                 language = language,
                 progress = progress,
                 knownSongsFor = knownSongsFor,
+                localSongs = localSongs,
             )
         }
 
@@ -226,6 +231,7 @@ object PlaylistLinkImporter {
                 language = language,
                 progress = progress,
                 knownSongsFor = knownSongsFor,
+                localSongs = localSongs,
             )
         }
 
@@ -254,6 +260,7 @@ object PlaylistLinkImporter {
                 language = language,
                 progress = progress,
                 knownSongsFor = knownSongsFor,
+                localSongs = localSongs,
             )
         }
         val html = withContext(Dispatchers.IO) {
@@ -355,9 +362,13 @@ object PlaylistLinkImporter {
         language: String?,
         progress: (Int, Int) -> Unit,
         knownSongsFor: (sourceKey: String?, title: String) -> List<Song>,
+        localSongs: List<Song> = emptyList(),
     ): Preview {
         val distinct = SpotifyImporter.dedupeTracks(tracks)
-        val knownSongs = runCatching { knownSongsFor(sourceKey, title) }.getOrDefault(emptyList())
+        // The phone first: a track already downloaded or in local music is
+        // added from the device, no streaming match needed.
+        val knownSongs = runCatching { knownSongsFor(sourceKey, title) }.getOrDefault(emptyList()) +
+            localSongs.filter { it.localUri != null }
         val (known, unknown) = partitionKnown(distinct, knownSongs)
         val resolved = if (unknown.isEmpty()) {
             progress(0, 0)
