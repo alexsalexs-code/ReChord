@@ -32,33 +32,31 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.music.bitchord.data.Http
-import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
-import com.music.bitchord.data.innertube.InnerTubeXResolver
-import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.YouTubeTranscriptLyrics
 import com.music.bitchord.data.lyrics.videoCaptionTimeMap
-import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
+import com.music.bitchord.data.TrackLog
+import com.music.bitchord.data.innertube.InnerTubeXResolver
+import com.music.bitchord.data.innertube.StreamResolver
+import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.download.VideoDownloads
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.ChunkedDataSource
-import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.smart.AutomixAnalysisSource
 import com.music.bitchord.playback.smart.VersionAudioAligner
+import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.toSong
 import com.music.bitchord.ui.rememberIsForeground
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -74,6 +72,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * A music video's picture, the way the web player's videoDeck plays one: a
@@ -129,7 +129,6 @@ object MusicVideoEngine {
     private val _companionVideoId = MutableStateFlow<String?>(null)
     val companionVideoId: StateFlow<String?> = _companionVideoId.asStateFlow()
 
-    private var appContext: Context? = null
     private var controller: Player? = null
     private var player: ExoPlayer? = null
     private class Surface(val view: TextureView, val priority: Int)
@@ -344,7 +343,6 @@ object MusicVideoEngine {
         surfaces.removeAll { it.view === view }
         surfaces += Surface(view, priority)
         val app = view.context.applicationContext
-        appContext = app
         readQualityPreference(app)
         val exo = ensurePlayer(app)
         if (top() === view) {
@@ -720,7 +718,7 @@ object MusicVideoEngine {
         loadedCap = cap
         loadJob = scope.launch {
             val stream = try {
-                VideoDownloads.localStream(appContext, videoId) ?: cachedStream(videoId, cap)
+                cachedStream(videoId, cap)
                     ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
             } catch (e: CancellationException) {
                 throw e
@@ -756,9 +754,10 @@ object MusicVideoEngine {
                 return@launch
             }
             val exo = player ?: return@launch
+            val upstream = OkHttpDataSource.Factory(Http.client)
+                .setDefaultRequestProperties(stream.headers)
             val mediaItem = MediaItem.Builder().setMediaId(videoId).setUri(stream.url).build()
             val isHls = InnerTubeXResolver.isHlsStream(stream.url, stream.mimeType)
-            val upstream = VideoDownloads.dataSourceFactory(appContext, stream)
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().apply {
                 if (isHls) setMaxVideoSize(Int.MAX_VALUE, cap) else clearVideoSizeConstraints()
             }.build()
