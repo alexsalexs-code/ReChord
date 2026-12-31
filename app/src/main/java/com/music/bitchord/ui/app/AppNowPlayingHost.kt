@@ -509,7 +509,6 @@ internal fun AppNowPlayingContent(
                 style = style,
                 isPlaying = player.isPlaying,
                 reduceAnimation = reduceAnim,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
             )
         },
         playedBy = playedBy,

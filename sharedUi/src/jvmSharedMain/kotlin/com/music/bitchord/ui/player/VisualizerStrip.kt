@@ -37,11 +37,13 @@ fun VisualizerStrip(
     style: VisualizerStyle,
     isPlaying: Boolean,
     reduceAnimation: Boolean,
-    color: Color,
+    color: Color = Color.Unspecified,
     modifier: Modifier = Modifier,
     height: Dp = 52.dp,
 ) {
     if (style == VisualizerStyle.OFF) return
+    // Album-adaptive: unspecified follows the cover accent of each song.
+    val color = if (color == Color.Unspecified) LocalPlayerAccent.current else color
     val levels = remember { FloatArray(BANDS) }
     val raw = remember { FloatArray(BANDS) }
     val peaks = remember { FloatArray(BANDS) }
