@@ -474,7 +474,7 @@ internal fun AppNowPlayingContent(
         fullVideoMode = shell.fullVideoMode,
         fullVideoSearching = shell.fullVideoSearching,
         onExitVideoMode = { shell.fullVideoMode = false },
-        versionPill = if (localOnly) null else {
+        versionPill = if (localOnly) null else ({
             val action = player.song?.let { playbackVersionAction(it, activeCompanionId != null) }
             PlayerVersionPill(
                 pictureShowing = shell.fullVideoMode ||
@@ -494,7 +494,7 @@ internal fun AppNowPlayingContent(
                     }
                 },
             )
-        },
+        }),
         visualizer = {
             val style by AppSettings.visualizerStyle.collectAsStateWithLifecycle()
             val reduceAnim by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
