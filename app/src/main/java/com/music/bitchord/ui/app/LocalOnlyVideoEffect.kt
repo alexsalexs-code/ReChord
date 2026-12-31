@@ -4,13 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.download.VideoDownloads
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.localOnlyVideoExit
-import com.music.bitchord.download.VideoDownloads
 import com.music.bitchord.ui.player.MusicVideoEngine
-import androidx.compose.ui.platform.LocalContext
 
 @Composable
 internal fun LocalOnlyVideoExitEffect(
