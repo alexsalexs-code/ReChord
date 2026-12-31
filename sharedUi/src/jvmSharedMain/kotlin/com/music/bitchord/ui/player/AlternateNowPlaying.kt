@@ -863,7 +863,7 @@ private fun AlternateNowPlayingBody(args: AlternateNowPlayingArgs): Unit = with(
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        listOf(lerp(rexTheme.second, accent, 0.35f), rexTheme.first),
+                        listOf(Color.Transparent, lerp(rexTheme.second, accent, 0.55f), rexTheme.second),
                     ),
                 ),
             )
@@ -871,10 +871,10 @@ private fun AlternateNowPlayingBody(args: AlternateNowPlayingArgs): Unit = with(
                 painter = painterResource(com.music.bitchord.sharedui.resources.Res.drawable.ic_logo),
                 contentDescription = null,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 24.dp, end = 8.dp)
-                    .size(240.dp)
-                    .graphicsLayer { alpha = 0.28f + bass * 0.35f; scaleX = 1f + bass * 0.06f; scaleY = 1f + bass * 0.06f },
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 90.dp, end = 8.dp)
+                    .size(300.dp)
+                    .graphicsLayer { alpha = 0.45f + bass * 0.40f; scaleX = 1f + bass * 0.06f; scaleY = 1f + bass * 0.06f },
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(rexTheme.third),
             )
         }
