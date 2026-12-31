@@ -27,7 +27,7 @@ enum class AudioQuality(
     ;
 }
 
-enum class NowPlayingLayout { DEFAULT, VINYL, POSTER, TAPE_DECK, SPEAKER }
+enum class NowPlayingLayout { DEFAULT, VINYL, POSTER, TAPE_DECK, SPEAKER, REDREX_LAVA, REDREX_JUNGLE, REDREX_NEON, REDREX_FOSSIL }
 
 /** The drawn style of the player's live visualizer strip. */
 enum class VisualizerStyle { OFF, BARS, MIRROR_BARS, LED, CURVE, RTA, SPECTROGRAM, OSCILLOSCOPE }

@@ -302,4 +302,8 @@
     <string name="stopping_after_this_song">Bu şarkıdan sonra duracak</string>
     <string name="stopping_after_track">%1$s sonrası duracak</string>
     <string name="cancel_stop_after">Parçadan sonra durdurmayı iptal et</string>
+    <string name="layout_redrex_lava">RedRex Lava</string>
+    <string name="layout_redrex_jungle">RedRex Jungle</string>
+    <string name="layout_redrex_neon">RedRex Neon</string>
+    <string name="layout_redrex_fossil">RedRex Fossil</string>
 </resources>

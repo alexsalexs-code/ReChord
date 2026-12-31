@@ -130,6 +130,7 @@ fun tvPlayerLayoutSummary(
         else -> "Tape deck · Whole"
     }
     NowPlayingLayout.SPEAKER -> if (speakerFull) "Speaker · Whole" else "Speaker · Cropped"
+    else -> "RedRex"
 }
 
 val TvSelectableLyricsStyles: List<LyricsStyle> = listOf(

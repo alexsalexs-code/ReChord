@@ -66,6 +66,10 @@ fun nowPlayingLayoutLabel(layout: NowPlayingLayout): String = stringResource(
         NowPlayingLayout.POSTER -> Res.string.layout_poster
         NowPlayingLayout.TAPE_DECK -> Res.string.layout_tape_deck
         NowPlayingLayout.SPEAKER -> Res.string.layout_speaker
+        NowPlayingLayout.REDREX_LAVA -> Res.string.layout_redrex_lava
+        NowPlayingLayout.REDREX_JUNGLE -> Res.string.layout_redrex_jungle
+        NowPlayingLayout.REDREX_NEON -> Res.string.layout_redrex_neon
+        NowPlayingLayout.REDREX_FOSSIL -> Res.string.layout_redrex_fossil
     },
 )
 
@@ -98,8 +102,20 @@ fun NowPlayingLayoutPicker(
     defaultSeekbarStyle: SeekbarStyle? = null,
     availableHeight: androidx.compose.ui.unit.Dp? = null,
 ) {
-    val layouts = NowPlayingLayout.entries
-    val pages = rememberPagerState(initialPage = initialPage.ordinal) { layouts.size }
+    // RedRex identity: Predeterminado + Altavoz from the original app, plus
+    // the four RedRex T-rex designs. Vinyl/Poster/Tape Deck stay in the enum
+    // so saved settings still load, but they are no longer offered.
+    val layouts = listOf(
+        NowPlayingLayout.DEFAULT,
+        NowPlayingLayout.SPEAKER,
+        NowPlayingLayout.REDREX_LAVA,
+        NowPlayingLayout.REDREX_JUNGLE,
+        NowPlayingLayout.REDREX_NEON,
+        NowPlayingLayout.REDREX_FOSSIL,
+    )
+    val pages = rememberPagerState(
+        initialPage = layouts.indexOf(initialPage).coerceAtLeast(0),
+    ) { layouts.size }
     val scope = rememberCoroutineScope()
     // One artwork read shared by every layout card; cards no longer each run their
     // own palette analysis when they enter composition during a swipe.
