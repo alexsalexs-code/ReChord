@@ -1355,8 +1355,8 @@
     <string name="spotify_import_description_local">公開プレイリストのリンクを貼り付けます。楽曲は YouTube Music で照合され、この端末に保存されます。</string>
     <string name="spotify_import_done">「%1$s」をインポートしました</string>
     <string name="playlist_link_update_summary">%1$d tracks · %2$d new · %3$d already in your playlist</string>
-    <string name="spotify_import_updated">Updated '%1$s': %2$d new songs added</string>
-    <string name="spotify_import_up_to_date">'%1$s' is already up to date, no new songs</string>
+    <string name="spotify_import_updated">Updated \'%1$s\': %2$d new songs added</string>
+    <string name="spotify_import_up_to_date">\'%1$s\' is already up to date, no new songs</string>
     <string name="spotify_import_empty_playlist">このプレイリストに曲はありません</string>
     <string name="spotify_import_failed">プレイリストをインポートできませんでした: %1$s</string>
     <string name="spotify_import_fetching">Spotify のプレイリストを読み込んでいます…</string>
