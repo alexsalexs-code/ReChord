@@ -1,5 +1,5 @@
-name: ReChord Preview APK
-run-name: ReChord Preview APK · ${{ github.ref_name }} (#${{ github.run_number }})
+name: RedRex Preview APK
+run-name: RedRex Preview APK · ${{ github.ref_name }} (#${{ github.run_number }})
 
 on:
   push:
@@ -175,7 +175,7 @@ jobs:
           grep -q "package: name='com.rechord.preview' " <<< "$watch_info"
           build_date=$(date -u +%Y%m%d)
           mkdir -p preview-assets
-          apk_out="preview-assets/ReChord-Preview-v${expected_version}-b${GITHUB_RUN_NUMBER}-${build_date}-arm64.apk"
+          apk_out="preview-assets/RedRex-Preview-v${expected_version}-b${GITHUB_RUN_NUMBER}-${build_date}-arm64.apk"
           cp "${apks[0]}" "$apk_out"
           echo "apk_path=$apk_out" >> "$GITHUB_OUTPUT"
           echo "Preview signer, package and version verified: $(basename "$apk_out")"
