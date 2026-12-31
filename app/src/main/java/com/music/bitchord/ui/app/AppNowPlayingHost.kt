@@ -84,6 +84,7 @@ import com.music.bitchord.data.settings.AppMode
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.KeepScreenOnMode
 import com.music.bitchord.data.settings.NowPlayingLayout
+import com.music.bitchord.download.VideoDownloads
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.PlayerReads
 import com.music.bitchord.playback.QueueScreenUndo
@@ -437,7 +438,13 @@ internal fun AppNowPlayingContent(
     val lyricsProviderStates by viewModel.lyricsProviderStates.collectAsStateWithLifecycle()
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
 
-    val displayedSong = rememberDisplayedPlayerSong(song, shell)
+    val rawDisplayedSong = rememberDisplayedPlayerSong(song, shell)
+    val matchedArtwork = rememberMatchedLocalArtwork(rawDisplayedSong, localOnly)
+    val displayedSong = if (matchedArtwork != null) {
+        rawDisplayedSong.copy(thumbnailUrl = matchedArtwork)
+    } else {
+        rawDisplayedSong
+    }
     val playedBy = partyState
         .takeIf { !localOnly && it.inParty && it.playback.track?.videoId == displayedSong.videoId }
         ?.playback
@@ -474,7 +481,7 @@ internal fun AppNowPlayingContent(
         fullVideoMode = shell.fullVideoMode,
         fullVideoSearching = shell.fullVideoSearching,
         onExitVideoMode = { shell.fullVideoMode = false },
-        versionPill = if (localOnly) null else ({
+        versionPill = if (localOnly && !VideoDownloads.has(context, displayedSong.videoId)) null else ({
             val action = player.song?.let { playbackVersionAction(it, activeCompanionId != null) }
             PlayerVersionPill(
                 pictureShowing = shell.fullVideoMode ||

@@ -24,6 +24,7 @@ import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.PlaybackSourceType
+import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
@@ -35,7 +36,6 @@ import com.music.bitchord.data.model.TrackMutationTarget
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.isUnresolvedSpotify
 import com.music.bitchord.data.model.resolveMutationTarget
-import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.settings.AppMode
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.LocalMusicScanMode
@@ -43,6 +43,7 @@ import com.music.bitchord.data.webdav.WebDavConfig
 import com.music.bitchord.data.webdav.WebDavUploads
 import com.music.bitchord.download.DownloadTarget
 import com.music.bitchord.download.Downloads
+import com.music.bitchord.download.VideoDownloads
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.BoundedQueuePlanner
 import com.music.bitchord.playback.LinkRequest
@@ -235,7 +236,9 @@ internal class AppPlaybackActions(
     suspend fun switchToVideo(song: Song, knownVideo: Song? = null) {
         val c = controller ?: return
         val index = c.currentMediaItemIndex
-        fun isLocalOnly(): Boolean = AppSettings.appMode.value == AppMode.LOCAL_ONLY
+        // A downloaded picture needs no network, so offline may still show it.
+        fun isLocalOnly(): Boolean = AppSettings.appMode.value == AppMode.LOCAL_ONLY &&
+            !VideoDownloads.has(context, song.videoId)
         fun isCurrent(): Boolean = !isLocalOnly() && c.currentMediaItemIndex == index &&
             c.currentMediaItem?.mediaId == song.videoId && c === controller
         if (isLocalOnly() || index !in 0 until c.mediaItemCount || !isCurrent() || shell.switchingAudioVersion) return

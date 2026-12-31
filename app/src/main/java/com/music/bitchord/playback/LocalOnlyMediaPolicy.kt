@@ -37,8 +37,11 @@ internal fun localOnlyVideoExit(
     currentVideoId: String?,
     currentIsVideo: Boolean,
     nativePictureShown: Boolean,
+    hasDownloadedVideo: Boolean = false,
 ): LocalOnlyVideoExit? {
     if (!localOnly) return null
+    // A downloaded picture plays from disk: offline keeps it, PiP included.
+    if (hasDownloadedVideo) return null
     val hideNativePictureId = currentVideoId?.takeIf { currentIsVideo && nativePictureShown }
     if (!fullVideoMode && !hasCompanionPicture && hideNativePictureId == null) return null
     return LocalOnlyVideoExit(

@@ -340,6 +340,7 @@ object Downloads {
         if (songs.isEmpty()) return
         val app = context.applicationContext
         val origin = from?.toOrigin()
+        VideoDownloads.enqueue(app, songs)
         enqueueScope.launch { enqueueBatchNow(app, songs, from?.title, origin) }
         if (from != null) markRequested(from.id, songs.map { it.videoId })
     }
@@ -359,6 +360,7 @@ object Downloads {
         origin: DownloadOrigin?,
     ) {
         val app = context.applicationContext
+        VideoDownloads.enqueue(app, listOf(song))
         enqueueScope.launch { enqueueNow(app, song, from, origin) }
     }
 
