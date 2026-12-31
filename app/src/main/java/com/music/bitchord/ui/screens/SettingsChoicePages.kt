@@ -307,8 +307,7 @@ internal fun SettingsCategoryList(localOnly: Boolean = false, onOpen: (SettingsC
     }
 }
 
-private const val SUPPORT_DEVELOPER_URL = "https://buymeacoffee.com/dabestakoh"
-private const val REPO_URL = "https://github.com/dabestakoh/ReChord"
+private const val REPO_URL = "https://github.com/alexsalexs-code/ReChord"
 private const val LICENSE_URL = "$REPO_URL/blob/main/LICENSE"
 private const val NOTICE_URL = "$REPO_URL/blob/main/NOTICE"
 
@@ -330,7 +329,7 @@ internal fun SettingsColophon(version: String, onOpenCredits: () -> Unit) {
     Text(
         text = buildAnnotatedString {
             val build = com.music.bitchord.BuildConfig.BUILD_NUMBER
-            append("ReChord $version${if (build.isEmpty()) "" else " (b$build)"}  ·  ")
+            append("RedRex $version${if (build.isEmpty()) "" else " (b$build)"}  ·  ")
             withLink(LinkAnnotation.Url(REPO_URL, linkStyles, safeOpen)) { append("GitHub") }
             append("  ·  ")
             withLink(LinkAnnotation.Url(LICENSE_URL, linkStyles, safeOpen)) { append("GPL-3.0") }
@@ -355,22 +354,6 @@ internal fun CreditsSearchGroup(search: SettingsSearch, onOpenSection: (Settings
                 icon = SfIcons.Groups,
                 title = creditsTitle,
                 onClick = { onOpenSection(SettingsCategory.CREDITS) },
-            )
-        }
-    }
-}
-
-@Composable
-internal fun SupportDeveloperGroup(search: SettingsSearch) {
-    val uriHandler = LocalUriHandler.current
-    SearchableSettingsGroup(search) {
-        val title = stringResource(R.string.support_developer)
-        row(title, "support", "developer", "coffee", "buy me a coffee", "donate", "tip") {
-            SettingsRow(
-                icon = SfIcons.Heart,
-                title = title,
-                subtitle = stringResource(R.string.support_developer_subtitle),
-                onClick = { runCatching { uriHandler.openUri(SUPPORT_DEVELOPER_URL) } },
             )
         }
     }

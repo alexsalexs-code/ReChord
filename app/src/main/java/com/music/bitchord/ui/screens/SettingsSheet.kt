@@ -605,7 +605,6 @@ fun SettingsScreen(
                     }
                 }
             }
-            SupportDeveloperGroup(search)
         }
 
         if (shows(SettingsCategory.DOWNLOADS)) {

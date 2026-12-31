@@ -15,6 +15,12 @@ private val CREDIT_DIVIDER_INSET = 18.dp
 
 private val FOUNDATION_CREDITS = listOf(
     CreditEntry(
+        title = "RedRex",
+        license = "GPL-3.0",
+        description = "RedRex is a modified fork maintained by Alexs (@alexsalexs-code), based on ReChord and BitChord. Original credits below are preserved under GNU GPL-3.0.",
+        url = "https://github.com/alexsalexs-code/ReChord",
+    ),
+    CreditEntry(
         title = "BitChord",
         license = "GPL-3.0",
         description = "Built on BitChord by Kushagra Singh (@kushagrasinghx) and contributors, including the upstream Android TV module by Nithyanantha. ReChord is a modified derivative work maintained in 2026 by @dabestakoh and contributors under GNU GPL-3.0.",
@@ -141,22 +147,22 @@ private val NATIVE_AND_ASSET_CREDITS = listOf(
 
 private val LICENSE_AND_SOURCE_CREDITS = listOf(
     CreditEntry(
-        title = "ReChord Source Code",
+        title = "RedRex Source Code",
         license = "GPL-3.0",
         description = "Complete Corresponding Source freely available on GitHub.",
-        url = "https://github.com/dabestakoh/ReChord",
+        url = "https://github.com/alexsalexs-code/ReChord",
     ),
     CreditEntry(
         title = "GNU General Public License v3.0",
         license = null,
         description = "Read the full GPL-3.0 license text.",
-        url = "https://github.com/dabestakoh/ReChord/blob/main/LICENSE",
+        url = "https://github.com/alexsalexs-code/ReChord/blob/main/LICENSE",
     ),
     CreditEntry(
         title = "Full NOTICE File",
         license = null,
         description = "Detailed third-party copyright and license notices.",
-        url = "https://github.com/dabestakoh/ReChord/blob/main/NOTICE",
+        url = "https://github.com/alexsalexs-code/ReChord/blob/main/NOTICE",
     ),
 )
 
@@ -173,7 +179,7 @@ internal fun CreditsSection() {
         header = "License & source code",
         entries = LICENSE_AND_SOURCE_CREDITS,
         onOpenUrl = safeOpen,
-        footer = "ReChord is free software licensed under GNU GPL-3.0, provided \"as is\" without warranty of any kind. Not affiliated with YouTube, Google, Spotify, Apple, or Qobuz.",
+        footer = "RedRex is free software licensed under GNU GPL-3.0, provided \"as is\" without warranty of any kind. Not affiliated with YouTube, Google, Spotify, Apple, or Qobuz.",
     )
 }
 
