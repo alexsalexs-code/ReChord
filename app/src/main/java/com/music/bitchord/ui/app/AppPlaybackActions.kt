@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.download.VideoDownloads
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.TrackLog
@@ -235,7 +236,9 @@ internal class AppPlaybackActions(
     suspend fun switchToVideo(song: Song, knownVideo: Song? = null) {
         val c = controller ?: return
         val index = c.currentMediaItemIndex
-        fun isLocalOnly(): Boolean = AppSettings.appMode.value == AppMode.LOCAL_ONLY
+        // A downloaded picture needs no network, so offline may still show it.
+        fun isLocalOnly(): Boolean = AppSettings.appMode.value == AppMode.LOCAL_ONLY &&
+            !VideoDownloads.has(context, song.videoId)
         fun isCurrent(): Boolean = !isLocalOnly() && c.currentMediaItemIndex == index &&
             c.currentMediaItem?.mediaId == song.videoId && c === controller
         if (isLocalOnly() || index !in 0 until c.mediaItemCount || !isCurrent() || shell.switchingAudioVersion) return

@@ -8,7 +8,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.localOnlyVideoExit
+import com.music.bitchord.download.VideoDownloads
 import com.music.bitchord.ui.player.MusicVideoEngine
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 internal fun LocalOnlyVideoExitEffect(
@@ -18,6 +20,7 @@ internal fun LocalOnlyVideoExitEffect(
     song: Song?,
 ) {
     val companionVideoId by MusicVideoEngine.companionVideoId.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     LaunchedEffect(localOnly, companionVideoId) {
         val exit = localOnlyVideoExit(
             localOnly = localOnly,
@@ -26,6 +29,7 @@ internal fun LocalOnlyVideoExitEffect(
             currentVideoId = song?.videoId,
             currentIsVideo = song?.isVideo == true,
             nativePictureShown = song?.let { MusicOnlyPlayback.showsPicture(it.videoId) } == true,
+            hasDownloadedVideo = song?.let { VideoDownloads.has(context, it.videoId) } == true,
         ) ?: return@LaunchedEffect
         if (exit.exitFullVideo) {
             fullVideoMode.value = false
