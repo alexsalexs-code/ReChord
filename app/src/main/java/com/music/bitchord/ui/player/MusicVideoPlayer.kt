@@ -96,7 +96,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 object MusicVideoEngine {
 
     private const val TAG = "MusicVideo"
-    private const val LOCAL_PROFILE = "local-download"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
     private const val SEEK_DRIFT_MS = 280L
@@ -131,6 +130,17 @@ object MusicVideoEngine {
     private var companion: CompanionPicture? = null
     private val _companionVideoId = MutableStateFlow<String?>(null)
     val companionVideoId: StateFlow<String?> = _companionVideoId.asStateFlow()
+
+    /**
+     * Keep streaming the picture with no surface mounted — set by PiP and by
+     * locking the phone with a video showing, cleared on returning to the app.
+     */
+    @Volatile
+    var keepPictureInBackground: Boolean = false
+        set(value) {
+            field = value
+            if (value) refresh()
+        }
 
     private var appContext: Context? = null
     private var controller: Player? = null
@@ -369,7 +379,7 @@ object MusicVideoEngine {
                 exo.clearVideoTextureView(view)
                 releaseJob = scope.launch {
                     delay(RELEASE_GRACE_MS)
-                    if (surfaces.isEmpty()) unload()
+                    if (surfaces.isEmpty() && !keepPictureInBackground) unload()
                 }
             }
         }
@@ -584,7 +594,7 @@ object MusicVideoEngine {
     }
 
     private fun refresh() {
-        val song = if (surfaces.isEmpty()) null else wanted()
+        val song = if (surfaces.isEmpty() && !keepPictureInBackground) null else wanted()
         if (song == null) {
             // The picture is kept through the grace period after its last
             // surface goes; a track change to one with none drops it now.
@@ -723,7 +733,7 @@ object MusicVideoEngine {
         loadedCap = cap
         loadJob = scope.launch {
             val stream = try {
-                localStream(videoId) ?: cachedStream(videoId, cap)
+                VideoDownloads.localStream(appContext, videoId) ?: cachedStream(videoId, cap)
                     ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
             } catch (e: CancellationException) {
                 throw e
@@ -759,13 +769,13 @@ object MusicVideoEngine {
                 return@launch
             }
             val exo = player ?: return@launch
-            val mediaItem = MediaItem.Builder().setMediaId(videoId).setUri(stream.url).build()
-            val isHls = InnerTubeXResolver.isHlsStream(stream.url, stream.mimeType)
-            val upstream = if (stream.profileId == LOCAL_PROFILE) {
-                appContext?.let { DefaultDataSource.Factory(it, OkHttpDataSource.Factory(Http.client)) }
+            val upstream = if (stream.profileId == VideoDownloads.LOCAL_PROFILE && appContext != null) {
+                DefaultDataSource.Factory(appContext!!, OkHttpDataSource.Factory(Http.client))
             } else {
                 OkHttpDataSource.Factory(Http.client).setDefaultRequestProperties(stream.headers)
-            } ?: return@launch
+            }
+            val mediaItem = MediaItem.Builder().setMediaId(videoId).setUri(stream.url).build()
+            val isHls = InnerTubeXResolver.isHlsStream(stream.url, stream.mimeType)
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().apply {
                 if (isHls) setMaxVideoSize(Int.MAX_VALUE, cap) else clearVideoSizeConstraints()
             }.build()
@@ -787,24 +797,6 @@ object MusicVideoEngine {
             seekStartedAt = 0L
             startSync()
         }
-    }
-
-    /** A downloaded picture plays from disk, offline included. */
-    private fun localStream(videoId: String): InnerTubeXResolver.VideoStream? {
-        val context = appContext ?: return null
-        if (!VideoDownloads.has(context, videoId)) return null
-        val file = VideoDownloads.file(context, videoId)
-        val (width, height) = VideoDownloads.dimensions(file)
-        return InnerTubeXResolver.VideoStream(
-            videoId = videoId,
-            url = Uri.fromFile(file).toString(),
-            width = width,
-            height = height,
-            mimeType = "video/mp4",
-            headers = emptyMap(),
-            heights = listOf(height).filter { it > 0 },
-            profileId = LOCAL_PROFILE,
-        )
     }
 
     private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
@@ -942,7 +934,7 @@ internal fun AndroidMusicVideo(
     /** Which surface wins when two are mounted: the full player's, over the mini player's. */
     priority: Int = 1,
 ) {
-    val foreground = rememberIsForeground()
+    val foreground = rememberIsForeground() || PipController.inPip.collectAsStateWithLifecycle().value
     var view by remember { mutableStateOf<TextureView?>(null) }
     DisposableEffect(view, foreground, priority) {
         val target = view

@@ -56,6 +56,26 @@ object VideoDownloads {
         }
     }
 
+    const val LOCAL_PROFILE = "local-download"
+
+    /** A downloaded picture as a playable stream, or null when none is on disk. */
+    fun localStream(context: Context?, videoId: String): InnerTubeXResolver.VideoStream? {
+        val app = context ?: return null
+        if (!has(app, videoId)) return null
+        val file = file(app, videoId)
+        val (width, height) = dimensions(file)
+        return InnerTubeXResolver.VideoStream(
+            videoId = videoId,
+            url = android.net.Uri.fromFile(file).toString(),
+            width = width,
+            height = height,
+            mimeType = "video/mp4",
+            headers = emptyMap(),
+            heights = listOf(height).filter { it > 0 },
+            profileId = LOCAL_PROFILE,
+        )
+    }
+
     /** Queue the picture for each song being downloaded; failures stay silent. */
     fun enqueue(context: Context, songs: List<Song>) {
         val app = context.applicationContext
