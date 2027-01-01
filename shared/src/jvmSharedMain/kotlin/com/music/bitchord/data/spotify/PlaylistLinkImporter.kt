@@ -299,11 +299,19 @@ object PlaylistLinkImporter {
         if (knownSongs.isEmpty()) return Pair(emptyList(), tracks)
         val bySourceId = HashMap<String, Song>()
         val byTitle = HashMap<String, MutableList<Song>>()
-        for (song in knownSongs) {
-            // Unresolved placeholders from an earlier import are not "known":
-            // they are exactly the tracks a re-import should retry.
-            if (song.isUnresolvedSpotify) continue
+        // Resolved songs first so a real match wins over its placeholder.
+        for (song in knownSongs.sortedBy { it.isUnresolvedSpotify }) {
+            // A stored placeholder is already in the playlist: re-importing
+            // must not re-search hundreds of them in bulk (Alexs added one
+            // song and got "13 de 777"). Only genuinely new tracks are
+            // searched; a placeholder retries when its row is tapped, or
+            // via the explicit missed-retry, never as a mass re-import.
             song.setVideoId?.takeIf { it.startsWith("sp:") }?.let { bySourceId.putIfAbsent(it, song) }
+            if (song.videoId.startsWith(SPOTIFY_MISSING_PREFIX)) {
+                bySourceId.putIfAbsent(
+                    "sp:" + song.videoId.removePrefix(SPOTIFY_MISSING_PREFIX), song,
+                )
+            }
             val key = TrackMatcher.titleQuery(TrackMatcher.targetOf(song)).lowercase()
             if (key.isNotBlank()) byTitle.getOrPut(key) { mutableListOf() }.add(song)
         }

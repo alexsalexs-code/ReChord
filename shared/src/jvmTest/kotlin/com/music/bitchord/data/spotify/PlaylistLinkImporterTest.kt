@@ -139,6 +139,27 @@ class PlaylistLinkImporterTest {
     }
 
     @Test
+    fun partitionKnownDoesNotResearchStoredPlaceholdersOnReimport() {
+        // Alexs's case: 776 stored placeholders + 1 new song in Spotify
+        // must search only the new one, not 777.
+        val placeholder = PlaylistLinkImporter.placeholderSong(
+            SpotifyImportTrack("TMBTLA", "The Weeknd", 130_000, sourceTrackId = "old1"),
+        )
+        val matched = Song(
+            videoId = "v9", title = "Blinding Lights", artist = "The Weeknd",
+            thumbnailUrl = null, durationText = "3:20", setVideoId = "sp:old2",
+        )
+        val tracks = listOf(
+            SpotifyImportTrack("TMBTLA", "The Weeknd", 130_000, sourceTrackId = "old1"),
+            SpotifyImportTrack("Blinding Lights", "The Weeknd", 200_000, sourceTrackId = "old2"),
+            SpotifyImportTrack("Take Me Back To LA", "The Weeknd", 240_000, sourceTrackId = "new1"),
+        )
+        val (known, unknown) = PlaylistLinkImporter.partitionKnown(tracks, listOf(placeholder, matched))
+        assertEquals(listOf("sp-miss:old1", "v9"), known.map { it.second.videoId })
+        assertEquals(listOf("Take Me Back To LA"), unknown.map { it.title })
+    }
+
+    @Test
     fun placeholderKeepsUnmatchedTrackMetadata() {
         val placeholder = PlaylistLinkImporter.placeholderSong(
             SpotifyImportTrack(
