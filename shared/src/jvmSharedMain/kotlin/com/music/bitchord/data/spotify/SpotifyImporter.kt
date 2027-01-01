@@ -320,6 +320,18 @@ object SpotifyImporter {
         }
     }
 
+    /** Songs from a search page, top result included: the parser dedupes
+     *  the exact song into TopTrack and omits its normal row, so taking
+     *  only Track rows threw away the best candidate. */
+    internal fun songsFrom(results: List<SearchResult>): List<Song> =
+        results.mapNotNull { result ->
+            when (result) {
+                is SearchResult.Track -> result.song
+                is SearchResult.TopTrack -> result.song
+                else -> null
+            }
+        }
+
     internal suspend fun matchTrackWith(
         track: SpotifyTrack,
         search: suspend (String, SearchFilter) -> Result<List<SearchResult>>,
@@ -347,8 +359,7 @@ object SpotifyImporter {
             }
             return result.fold(
                 onSuccess = { results ->
-                    results.filterIsInstance<SearchResult.Track>()
-                        .map { it.song }
+                    songsFrom(results)
                         .also { songs -> songs.forEach { seen.putIfAbsent(it.videoId, it) } }
                 },
                 onFailure = { failure ->
@@ -654,7 +665,7 @@ object SpotifyImporter {
                                                 results
                                             } else {
                                                 results.filter { candidate ->
-                                                    val song = (candidate as? SearchResult.Track)?.song
+                                                    val song = songsFrom(listOf(candidate)).firstOrNull()
                                                         ?: return@filter true
                                                     val meta = "${song.title} ${song.artist} ${song.albumName.orEmpty()}".lowercase()
                                                     !conflictingLangs.any {
@@ -664,9 +675,7 @@ object SpotifyImporter {
                                                     }
                                                 }
                                             }
-                                            seenCandidates += filtered
-                                                .filterIsInstance<SearchResult.Track>()
-                                                .map { it.song }
+                                            seenCandidates += songsFrom(filtered)
                                             filtered
                                         }
                                     }

@@ -165,6 +165,26 @@ class SpotifyImporterMatchTest {
     }
 
     @Test
+    fun `top result song is a match candidate`() = runBlocking {
+        val track = SpotifyTrack(
+            id = "sp8",
+            title = "Blinding Lights",
+            artist = "The Weeknd",
+            album = "After Hours",
+            durationMs = 200_000,
+            imageUrl = null,
+        )
+        val expected = testSong("yt8", "Blinding Lights", "The Weeknd", "3:20")
+        var calls = 0
+        val result = SpotifyImporter.matchTrackWith(track) { _, _ ->
+            calls++
+            Result.success(listOf(SearchResult.TopTrack(expected)))
+        }
+        assertEquals(expected, result)
+        assertEquals(1, calls)
+    }
+
+    @Test
     fun `network failure propagates instead of returning null`() = runBlocking {
         val track = SpotifyTrack(
             id = "sp5",
