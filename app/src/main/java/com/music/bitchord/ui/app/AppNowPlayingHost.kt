@@ -35,6 +35,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -122,6 +123,7 @@ import com.music.bitchord.ui.components.horizontalSafeInsets
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.player.LocalPlayerDock
 import com.music.bitchord.ui.player.MusicVideoEngine
+import com.music.bitchord.ui.player.PipController
 import com.music.bitchord.ui.player.NowPlayingLayoutPicker
 import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.player.PlayerDock
@@ -961,8 +963,9 @@ internal fun FullVideoModeEffect(
     showQueueNotice: (String) -> Unit,
 ) {
     val activeVideoMode = fullVideoMode.value
+    val inPip by PipController.inPip.collectAsState()
     LaunchedEffect(
-        activeVideoMode, showNowPlaying, appForeground, controller, switchingAudioVersion, localOnly,
+        activeVideoMode, showNowPlaying, appForeground, inPip, controller, switchingAudioVersion, localOnly,
         videoModeSong?.videoId, videoModeSong?.queueEntryId, queueIndex,
     ) {
         if (localOnly) {
@@ -970,7 +973,10 @@ internal fun FullVideoModeEffect(
             fullVideoSearching.value = false
             return@LaunchedEffect
         }
-        if (!activeVideoMode || !showNowPlaying || !appForeground) return@LaunchedEffect
+        // In PiP the activity is paused, not foreground, but the next
+        // song's video must still resolve or the thumbnail freezes on
+        // the previous track.
+        if (!activeVideoMode || !showNowPlaying || (!appForeground && !inPip)) return@LaunchedEffect
         if (switchingAudioVersion) {
             fullVideoSearching.value = true
             return@LaunchedEffect
@@ -986,7 +992,7 @@ internal fun FullVideoModeEffect(
                 song.queueEntryId == current.queueEntryId
         }
         if ((current.isVideo && MusicOnlyPlayback.showsPicture(current.videoId)) ||
-            MusicVideoEngine.companionVideoId.value != null
+            MusicVideoEngine.hasCompanionFor(current)
         ) {
             fullVideoSearching.value = false
             return@LaunchedEffect
