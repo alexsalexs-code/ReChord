@@ -859,13 +859,14 @@ private fun AlternateNowPlayingBody(args: AlternateNowPlayingArgs): Unit = with(
             NowPlayingLayout.SKIN_SOUNDCLOUD -> Triple(Color(0xFF000000), Color(0xFF4A1E00), Color(0xFFFF5500))
             else -> null
         }
-        if (rexTheme != null && !reduceAnimation) {
-            // Album accent tints the theme; bass level pulses the T-rex.
-            val bass = visualizerLevels.take(6).average().toFloat().coerceIn(0f, 1f)
+        if (rexTheme != null) {
+            // Full player skin: opaque backdrop in the skin color, album
+            // accent blended in, bass level pulses the T-rex.
+            val bass = if (reduceAnimation) 0f else visualizerLevels.take(6).average().toFloat().coerceIn(0f, 1f)
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        listOf(Color.Transparent, lerp(rexTheme.second, accent, 0.55f), rexTheme.second),
+                        listOf(lerp(rexTheme.second, accent, 0.35f), rexTheme.second, rexTheme.first),
                     ),
                 ),
             )
