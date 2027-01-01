@@ -183,7 +183,7 @@
     <string name="lyrics_style">Estilo de letras</string>
     <string name="layout_default">Predeterminado</string>
     <string name="layout_vinyl">Vinilo</string>
-    <string name="layout_poster">Póster</string>
+    <string name="layout_poster">Portada completa</string>
     <string name="layout_tape_deck">Magnetófono</string>
     <string name="layout_speaker">Altavoz</string>
     <string name="speaker_cone_finish">Acabado del cono</string>

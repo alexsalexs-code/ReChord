@@ -272,7 +272,7 @@
     <string name="lyrics_style">Lyrics style</string>
     <string name="layout_default">Default</string>
     <string name="layout_vinyl">Vinyl</string>
-    <string name="layout_poster">Poster</string>
+    <string name="layout_poster">Full cover</string>
     <string name="layout_tape_deck">Tape deck</string>
     <string name="layout_speaker">Speaker</string>
     <string name="speaker_cone_finish">Cone finish</string>
