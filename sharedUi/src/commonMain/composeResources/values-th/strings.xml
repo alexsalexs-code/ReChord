@@ -302,8 +302,10 @@
     <string name="stopping_after_this_song">จะหยุดหลังเพลงนี้</string>
     <string name="stopping_after_track">จะหยุดหลัง %1$s</string>
     <string name="cancel_stop_after">ยกเลิกการหยุดหลังเพลง</string>
-    <string name="layout_redrex_lava">RedRex Lava</string>
-    <string name="layout_redrex_jungle">RedRex Jungle</string>
-    <string name="layout_redrex_neon">RedRex Neon</string>
-    <string name="layout_redrex_fossil">RedRex Fossil</string>
+    <string name="layout_redrex_lava">Apple Music</string>
+    <string name="layout_redrex_jungle">YouTube Music</string>
+    <string name="layout_redrex_neon">Spotify</string>
+    <string name="layout_redrex_fossil">Qobuz</string>
+    <string name="layout_skin_deezer">Deezer</string>
+    <string name="layout_skin_soundcloud">SoundCloud</string>
 </resources>

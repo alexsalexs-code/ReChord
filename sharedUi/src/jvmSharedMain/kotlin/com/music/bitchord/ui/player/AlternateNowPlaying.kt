@@ -851,10 +851,12 @@ private fun AlternateNowPlayingBody(args: AlternateNowPlayingArgs): Unit = with(
         // the artwork. Lava is the identity design; jungle, neon and fossil
         // are the extra skins. Default and Speaker keep their original look.
         val rexTheme = when (layout) {
-            NowPlayingLayout.REDREX_LAVA -> Triple(Color(0xFF000000), Color(0xFF7A1400), Color(0xFFFF4614))
-            NowPlayingLayout.REDREX_JUNGLE -> Triple(Color(0xFF000000), Color(0xFF0E4D28), Color(0xFF3CDC6E))
-            NowPlayingLayout.REDREX_NEON -> Triple(Color(0xFF000000), Color(0xFF2A0A6E), Color(0xFFFF00C8))
-            NowPlayingLayout.REDREX_FOSSIL -> Triple(Color(0xFF000000), Color(0xFF5A4110), Color(0xFFD9A441))
+            NowPlayingLayout.SKIN_APPLE -> Triple(Color(0xFF000000), Color(0xFF3A0A14), Color(0xFFFA2D48))
+            NowPlayingLayout.SKIN_YOUTUBE -> Triple(Color(0xFF000000), Color(0xFF1A1A1A), Color(0xFFFF0000))
+            NowPlayingLayout.SKIN_SPOTIFY -> Triple(Color(0xFF000000), Color(0xFF0A3A1A), Color(0xFF1ED760))
+            NowPlayingLayout.SKIN_QOBUZ -> Triple(Color(0xFF000000), Color(0xFF3A2E10), Color(0xFFD9A441))
+            NowPlayingLayout.SKIN_DEEZER -> Triple(Color(0xFF000000), Color(0xFF2A0A4A), Color(0xFFA238FF))
+            NowPlayingLayout.SKIN_SOUNDCLOUD -> Triple(Color(0xFF000000), Color(0xFF4A1E00), Color(0xFFFF5500))
             else -> null
         }
         if (rexTheme != null && !reduceAnimation) {

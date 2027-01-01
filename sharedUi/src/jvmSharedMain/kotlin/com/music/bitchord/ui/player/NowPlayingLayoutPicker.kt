@@ -66,10 +66,12 @@ fun nowPlayingLayoutLabel(layout: NowPlayingLayout): String = stringResource(
         NowPlayingLayout.POSTER -> Res.string.layout_poster
         NowPlayingLayout.TAPE_DECK -> Res.string.layout_tape_deck
         NowPlayingLayout.SPEAKER -> Res.string.layout_speaker
-        NowPlayingLayout.REDREX_LAVA -> Res.string.layout_redrex_lava
-        NowPlayingLayout.REDREX_JUNGLE -> Res.string.layout_redrex_jungle
-        NowPlayingLayout.REDREX_NEON -> Res.string.layout_redrex_neon
-        NowPlayingLayout.REDREX_FOSSIL -> Res.string.layout_redrex_fossil
+        NowPlayingLayout.SKIN_APPLE -> Res.string.layout_redrex_lava
+        NowPlayingLayout.SKIN_YOUTUBE -> Res.string.layout_redrex_jungle
+        NowPlayingLayout.SKIN_SPOTIFY -> Res.string.layout_redrex_neon
+        NowPlayingLayout.SKIN_QOBUZ -> Res.string.layout_redrex_fossil
+        NowPlayingLayout.SKIN_DEEZER -> Res.string.layout_skin_deezer
+        NowPlayingLayout.SKIN_SOUNDCLOUD -> Res.string.layout_skin_soundcloud
     },
 )
 
@@ -108,10 +110,12 @@ fun NowPlayingLayoutPicker(
     val layouts = listOf(
         NowPlayingLayout.DEFAULT,
         NowPlayingLayout.SPEAKER,
-        NowPlayingLayout.REDREX_LAVA,
-        NowPlayingLayout.REDREX_JUNGLE,
-        NowPlayingLayout.REDREX_NEON,
-        NowPlayingLayout.REDREX_FOSSIL,
+        NowPlayingLayout.SKIN_APPLE,
+        NowPlayingLayout.SKIN_YOUTUBE,
+        NowPlayingLayout.SKIN_SPOTIFY,
+        NowPlayingLayout.SKIN_QOBUZ,
+        NowPlayingLayout.SKIN_DEEZER,
+        NowPlayingLayout.SKIN_SOUNDCLOUD,
     )
     val pages = rememberPagerState(
         initialPage = layouts.indexOf(initialPage).coerceAtLeast(0),
