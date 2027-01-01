@@ -40,6 +40,7 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.PlaybackPriority
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.innertube.InnerTubeXResolver
@@ -108,6 +109,9 @@ object MusicVideoEngine {
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 30_000L
 
+    /** Companion picture must render a first frame within this or show the cover. */
+    private const val FIRST_FRAME_TIMEOUT_MS = 20_000L
+
     /** Bounded ranges, for the same reason as the audio — see [ChunkedDataSource]. */
     private const val CHUNK_BYTES = 1L * 1024 * 1024
 
@@ -155,6 +159,24 @@ object MusicVideoEngine {
     /** The video loaded (or loading) into [player]. */
     private var loadedId: String? = null
     private var loadJob: Job? = null
+    private var firstFrameWatchdog: Job? = null
+
+    /**
+     * Priority held from load until the first frame renders, so a background
+     * import cannot resume its matching cascades and starve the picture's
+     * initial buffering — resolving the stream URL was only half the wait.
+     */
+    private var pictureLease: PlaybackPriority.Lease? = null
+
+    private fun holdPicturePriority() {
+        if (pictureLease == null) pictureLease = PlaybackPriority.acquire()
+    }
+
+    private fun releasePicturePriority() {
+        pictureLease?.close()
+        pictureLease = null
+    }
+
     private var alignmentJob: Job? = null
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
@@ -283,6 +305,9 @@ object MusicVideoEngine {
 
     private val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
+            firstFrameWatchdog?.cancel()
+            firstFrameWatchdog = null
+            releasePicturePriority()
             _frameOn.value = top()
             if (_shownVideoId.value != loadedId) {
                 activeCompanion()?.takeIf { it.song.videoId == loadedId }?.let {
@@ -430,7 +455,11 @@ object MusicVideoEngine {
         val session = InnerTubeXResolver.sessionGeneration.value
         val picture = async {
             cachedStream(target.videoId, cap) ?: try {
-                val timed = withTimeoutOrNull(25_000L) { Result.success(resolve(target.videoId, cap)) }
+                // Foreground playback: background import matching yields
+                // while the picture stream is resolved.
+                val timed = PlaybackPriority.withPriority {
+                    withTimeoutOrNull(25_000L) { Result.success(resolve(target.videoId, cap)) }
+                }
                 if (timed == null) {
                     TrackLog.w(TAG, "companion picture resolve timed out", source.videoId)
                 }
@@ -728,13 +757,22 @@ object MusicVideoEngine {
 
     private fun load(videoId: String) {
         unload()
+        holdPicturePriority()
         loadedId = videoId
         val cap = capFor(videoId)
         loadedCap = cap
         loadJob = scope.launch {
+            var resolveTimedOut = false
             val stream = try {
                 VideoDownloads.localStream(appContext, videoId) ?: cachedStream(videoId, cap)
-                    ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
+                    // Bounded and foreground-priority: a background import
+                    // must not starve the picture, and a slow resolve
+                    // falls back to the cover instead of loading forever.
+                    ?: PlaybackPriority.withPriority {
+                        withTimeoutOrNull(25_000L) { Result.success(resolve(videoId, cap)) }
+                    }.also { if (it == null) resolveTimedOut = true }
+                        ?.getOrNull()
+                        ?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StreamResolveException) {
@@ -745,6 +783,7 @@ object MusicVideoEngine {
                 // (which clears [noPicture]), the rest not at all. A network
                 // failure is asked again on the next surface or track change.
                 if (e.reason != StreamResolveException.Reason.NETWORK) markNoPicture(videoId)
+                releasePicturePriority()
                 return@launch
             } catch (e: Exception) {
                 // Not remembered as pictureless: the next surface or track
@@ -752,6 +791,7 @@ object MusicVideoEngine {
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
                 if (loadedId == videoId) {
                     if (activeCompanion()?.song?.videoId == videoId) clearCompanion() else loadedId = null
+                    releasePicturePriority()
                 }
                 return@launch
             }
@@ -764,11 +804,16 @@ object MusicVideoEngine {
                     else "video: skipping narrow picture (${stream.width}x${stream.height})",
                     about = videoId,
                 )
-                markNoPicture(videoId)
+                // A timeout is weather, not a verdict: show the cover now
+                // and ask again next time instead of remembering no picture.
+                if (!resolveTimedOut) markNoPicture(videoId)
                 abandonPicture(videoId)
                 return@launch
             }
-            val exo = player ?: return@launch
+            val exo = player ?: run {
+                releasePicturePriority()
+                return@launch
+            }
             val upstream = if (stream.profileId == VideoDownloads.LOCAL_PROFILE && appContext != null) {
                 DefaultDataSource.Factory(appContext!!, OkHttpDataSource.Factory(Http.client))
             } else {
@@ -796,6 +841,24 @@ object MusicVideoEngine {
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = 0L
             startSync()
+            // First-frame watchdog for companion pictures: if buffering
+            // stalls (import + audio competing on a modest phone), fall
+            // back to the cover instead of spinning forever. Not a
+            // no-picture verdict — the next toggle asks again.
+            if (activeCompanion()?.song?.videoId == videoId) {
+                firstFrameWatchdog?.cancel()
+                firstFrameWatchdog = scope.launch {
+                    delay(FIRST_FRAME_TIMEOUT_MS)
+                    if (loadedId == videoId && _shownVideoId.value != videoId &&
+                        controller?.isPlaying == true
+                    ) {
+                        TrackLog.w(TAG, "video: first frame timed out; showing cover", about = videoId)
+                        abandonPicture(videoId)
+                    } else {
+                        releasePicturePriority()
+                    }
+                }
+            }
         }
     }
 
@@ -825,6 +888,9 @@ object MusicVideoEngine {
     private fun unload() {
         loadJob?.cancel()
         loadJob = null
+        firstFrameWatchdog?.cancel()
+        firstFrameWatchdog = null
+        releasePicturePriority()
         syncJob?.cancel()
         syncJob = null
         loadedId = null

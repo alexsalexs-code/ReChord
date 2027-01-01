@@ -707,6 +707,13 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Playlist import matching: foreground so leaving the import
+             screen does not throttle a 1,400-track match. -->
+        <service
+            android:name=".ui.components.PlaylistImportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- WorkManager promotes the recovery worker before it starts the
              download service. Android 14+ requires the type to be declared on
              the library's service as well. -->

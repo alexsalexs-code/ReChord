@@ -37,6 +37,7 @@ import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.isUnresolvedSpotify
 import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.TrackMutationTarget
@@ -859,7 +860,7 @@ internal fun AppPlaylistPickersHost(
                             id,
                             pTitle,
                             "${uniqueSongs.size} songs",
-                            coverUrl ?: uniqueSongs.firstOrNull()?.thumbnailUrl,
+                            coverUrl ?: uniqueSongs.firstOrNull { !it.isUnresolvedSpotify }?.thumbnailUrl,
                         )
                     }
                 }

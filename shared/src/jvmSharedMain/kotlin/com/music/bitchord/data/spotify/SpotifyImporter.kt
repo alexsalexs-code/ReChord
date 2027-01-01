@@ -1,6 +1,7 @@
 package com.music.bitchord.data.spotify
 
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.PlaybackPriority
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
@@ -205,7 +206,14 @@ object SpotifyImporter {
                             album = (obj["album"] as? JsonObject)
                                 ?.get("name")?.jsonPrimitive?.contentOrNull
                                 ?: obj["albumName"]?.jsonPrimitive?.contentOrNull,
-                            imageUrl = obj["imageUrl"]?.jsonPrimitive?.contentOrNull,
+                            // The track's own album cover; the embed's
+                            // per-track imageUrl is not always the track's.
+                            imageUrl = ((obj["album"] as? JsonObject)?.get("coverArt") as? JsonObject)
+                                ?.let { it["sources"] as? JsonArray }
+                                ?.lastOrNull()
+                                ?.let { (it as? JsonObject)?.get("url") as? JsonPrimitive }
+                                ?.contentOrNull
+                                ?: obj["imageUrl"]?.jsonPrimitive?.contentOrNull,
                             isrc = (obj["externalIds"] as? JsonObject)
                                 ?.get("isrc")?.jsonPrimitive?.contentOrNull,
                         ),
@@ -354,6 +362,9 @@ object SpotifyImporter {
         var searchesFailed = 0
         var firstFailure: Throwable? = null
         suspend fun runSearch(query: String, filter: SearchFilter): List<Song> {
+            // Playback (the video picture) goes first: matching waits
+            // between searches instead of starving it during an import.
+            PlaybackPriority.awaitClear()
             val result = try {
                 search(query, filter)
             } catch (cancel: CancellationException) {
@@ -420,6 +431,7 @@ object SpotifyImporter {
         val webQueries = listOf(primaryQuery, "${track.title} ${track.artist}".trim())
             .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
         for (webQuery in webQueries) {
+            PlaybackPriority.awaitClear()
             val webCandidates = try {
                 webSearch(webQuery)
             } catch (cancel: CancellationException) {
@@ -588,6 +600,7 @@ object SpotifyImporter {
     }
 
     private const val MATCH_CONCURRENCY = 8
+    private const val MATCH_RETRY_BACKOFF_MS = 1_500L
     private const val MAX_MATCH_CACHE_ENTRIES = 5_000
 
     private val positiveMatchCache: MutableMap<String, Song> = Collections.synchronizedMap(
@@ -687,7 +700,19 @@ object SpotifyImporter {
                                     imageUrl = track.imageUrl,
                                     isrc = track.isrc,
                                 )
-                                val strict = try {
+                                // One retry after a failed cascade: under
+                                // an 8-wide import, transient rate-limit /
+                                // parse-queue failures left even famous
+                                // songs unmatched (Blinding Lights, Save
+                                // Your Tears) while the same search a
+                                // moment later answers fine. A clean miss
+                                // is not retried, so true misses do not
+                                // pay for a second cascade.
+                                var strict: Song? = null
+                                var cascadeFailed = false
+                                for (attempt in 0..1) {
+                                    if (attempt > 0) kotlinx.coroutines.delay(MATCH_RETRY_BACKOFF_MS)
+                                    strict = try {
                                     matchTrackWith(
                                         spotifyTrack,
                                         webSearch = { query ->
@@ -717,13 +742,26 @@ object SpotifyImporter {
                                             filtered
                                         }
                                     }
-                                } catch (cancel: CancellationException) {
-                                    throw cancel
-                                } catch (_: Exception) {
-                                    // A failed search leaves the track unmatched
-                                    // (kept as a placeholder) instead of failing
-                                    // the whole import.
-                                    null
+                                    } catch (cancel: CancellationException) {
+                                        throw cancel
+                                    } catch (_: Exception) {
+                                        cascadeFailed = true
+                                        // A failed search leaves the track
+                                        // unmatched (kept as a placeholder)
+                                        // instead of failing the whole import.
+                                        null
+                                    }
+                                    if (strict != null) break
+                                    // Only a cascade that threw is worth a
+                                    // second ask; matchTrackWith throws
+                                    // exactly when a search failed and no
+                                    // match was found, which the catch
+                                    // above turned into null. seenCandidates
+                                    // staying empty is the failure signal:
+                                    // a clean miss saw candidates and
+                                    // refused them all.
+                                    if (!cascadeFailed && seenCandidates.isNotEmpty()) break
+                                    cascadeFailed = false
                                 }
                                 // Loose retry still has to look like the
                                 // song: the closest official row, never
