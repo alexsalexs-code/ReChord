@@ -222,8 +222,8 @@ class DownloadPathTemplateTest {
             DownloadStore.reservationKey("Artist/Album1", "song.m4a") ==
                 DownloadStore.reservationKey("Artist/Album2", "song.m4a"),
         )
-        assertEquals("Music/ReChord", DownloadStore.mediaStoreRelativePath(""))
-        assertEquals("Music/ReChord/Artist/Album", DownloadStore.mediaStoreRelativePath("Artist/Album"))
+        assertEquals("Music/RedRex", DownloadStore.mediaStoreRelativePath(""))
+        assertEquals("Music/RedRex/Artist/Album", DownloadStore.mediaStoreRelativePath("Artist/Album"))
     }
 
     @Test
@@ -238,5 +238,36 @@ class DownloadPathTemplateTest {
 
         assertEquals("Music/ReChord", DownloadStore.displayNameForTreeDocumentId("primary:Music/ReChord"))
         assertEquals("1234-5678/Music", DownloadStore.displayNameForTreeDocumentId("1234-5678:Music"))
+    }
+
+    @Test
+    fun `new downloads land in Music RedRex and legacy folders stay recognised`() {
+        assertEquals("RedRex", DownloadStore.FOLDER)
+        assertEquals(listOf("ReChord", "BitChord"), DownloadStore.LEGACY_FOLDERS)
+        // Lookup order: current folder first, then the legacy ones, so an
+        // existing copy is adopted instead of duplicated into Music/RedRex.
+        assertEquals(
+            listOf("Music/RedRex", "Music/ReChord", "Music/BitChord"),
+            DownloadStore.mediaStoreRelativePaths(""),
+        )
+        assertEquals(
+            listOf(
+                "Music/RedRex/Artist/Album",
+                "Music/ReChord/Artist/Album",
+                "Music/BitChord/Artist/Album",
+            ),
+            DownloadStore.mediaStoreRelativePaths("Artist/Album"),
+        )
+    }
+
+    @Test
+    fun `music storage location matches current and legacy download folders`() {
+        val music = DownloadSaveMode.MUSIC
+        assertTrue(Downloads.matchesStorageLocation("file:///storage/emulated/0/Music/RedRex/Artist/Song.flac", music, null))
+        assertTrue(Downloads.matchesStorageLocation("file:///storage/emulated/0/Music/ReChord/Artist/Song.flac", music, null))
+        assertTrue(Downloads.matchesStorageLocation("file:///storage/emulated/0/Music/BitChord/Song.flac", music, null))
+        assertTrue(Downloads.matchesStorageLocation("content://media/external/audio/media/42", music, null))
+        assertFalse(Downloads.matchesStorageLocation("file:///storage/emulated/0/Music/Other/Song.flac", music, null))
+        assertFalse(Downloads.matchesStorageLocation("file:///storage/emulated/0/Download/Song.flac", music, null))
     }
 }
