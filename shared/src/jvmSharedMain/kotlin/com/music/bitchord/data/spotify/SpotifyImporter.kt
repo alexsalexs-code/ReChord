@@ -40,6 +40,8 @@ data class SpotifyImportTrack(
     val sourceTrackId: String? = null,
     val album: String? = null,
     val imageUrl: String? = null,
+    /** International Standard Recording Code, when the source service states one. */
+    val isrc: String? = null,
 )
 
 /** The result of fetching a Spotify playlist's metadata and tracks. */
@@ -119,6 +121,7 @@ object SpotifyImporter {
                             sourceTrackId = track.id.takeIf { it.isNotBlank() },
                             album = track.album,
                             imageUrl = track.imageUrl,
+                            isrc = track.isrc,
                         )
                     }
                     return@withContext SpotifyFetchResult(
@@ -199,6 +202,12 @@ object SpotifyImporter {
                             artist = subtitle.trim(),
                             durationMs = durationMs,
                             sourceTrackId = sourceTrackId,
+                            album = (obj["album"] as? JsonObject)
+                                ?.get("name")?.jsonPrimitive?.contentOrNull
+                                ?: obj["albumName"]?.jsonPrimitive?.contentOrNull,
+                            imageUrl = obj["imageUrl"]?.jsonPrimitive?.contentOrNull,
+                            isrc = (obj["externalIds"] as? JsonObject)
+                                ?.get("isrc")?.jsonPrimitive?.contentOrNull,
                         ),
                     )
                 }
@@ -322,26 +331,54 @@ object SpotifyImporter {
             album = track.album,
         )
         val primaryQuery = searchQueryFor(target, track.title, track.artist)
-        val songCandidates = search(primaryQuery, SearchFilter.SONGS)
-            .getOrThrow()
-            .filterIsInstance<SearchResult.Track>()
-            .map { it.song }
-        TrackMatcher.best(songCandidates, target)?.let { return it }
+        // Every candidate any pass returns, kept for the close rescue at the
+        // end: a row the strict matcher refused in the first search is often
+        // the right song with packaging the strict rules veto.
+        val seen = LinkedHashMap<String, Song>()
+        var searchesFailed = 0
+        var firstFailure: Throwable? = null
+        suspend fun runSearch(query: String, filter: SearchFilter): List<Song> {
+            val result = try {
+                search(query, filter)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Throwable) {
+                Result.failure(failure)
+            }
+            return result.fold(
+                onSuccess = { results ->
+                    results.filterIsInstance<SearchResult.Track>()
+                        .map { it.song }
+                        .also { songs -> songs.forEach { seen.putIfAbsent(it.videoId, it) } }
+                },
+                onFailure = { failure ->
+                    // One failed search must not abort the cascade: on a
+                    // thousand-track import a single rate-limited query used
+                    // to leave the track unmatched even though the next,
+                    // broader query would have found it.
+                    searchesFailed++
+                    if (firstFailure == null) firstFailure = failure
+                    emptyList()
+                },
+            )
+        }
 
-        val videoCandidates = search(primaryQuery, SearchFilter.VIDEOS)
-            .getOrThrow()
-            .filterIsInstance<SearchResult.Track>()
-            .map { it.song }
+        val songCandidates = runSearch(primaryQuery, SearchFilter.SONGS)
+        TrackMatcher.best(songCandidates, target)?.let { return it }
+        // High-confidence rescue before spending more searches: an exact
+        // title in the Songs shelf whose only strict veto was runtime drift
+        // or credit packaging is the song, and finding it here keeps a
+        // 5,000-track import from firing seven searches per track.
+        TrackMatcher.bestClose(songCandidates.filterNot { it.isVideo }, target)?.let { return it }
+
+        val videoCandidates = runSearch(primaryQuery, SearchFilter.VIDEOS)
         TrackMatcher.bestVideoFallback(videoCandidates, target)?.let { return it }
 
         // Multi-query fallback cascade for tracks where YTM indexes under a
         // secondary artist, album title, raw title, or different script.
         val fallbacks = fallbackQueriesFor(target, track, primaryQuery)
         for (fallbackQuery in fallbacks) {
-            val fallbackSongs = search(fallbackQuery, SearchFilter.SONGS)
-                .getOrThrow()
-                .filterIsInstance<SearchResult.Track>()
-                .map { it.song }
+            val fallbackSongs = runSearch(fallbackQuery, SearchFilter.SONGS)
             TrackMatcher.best(fallbackSongs, target)?.let { return it }
         }
 
@@ -349,12 +386,27 @@ object SpotifyImporter {
         // that YTM omits from the strict SONGS tab). Keep video uploads on
         // bestVideoFallback so unrelated-artist uploads cannot bypass artist
         // checks via TrackMatcher.best's exact-duration override.
-        val allCandidates = search(primaryQuery, SearchFilter.ALL)
-            .getOrThrow()
-            .filterIsInstance<SearchResult.Track>()
-            .map { it.song }
-        return TrackMatcher.best(allCandidates.filterNot { it.isVideo }, target)
-            ?: TrackMatcher.bestVideoFallback(allCandidates, target)
+        val allCandidates = runSearch(primaryQuery, SearchFilter.ALL)
+        TrackMatcher.best(allCandidates.filterNot { it.isVideo }, target)?.let { return it }
+        TrackMatcher.bestVideoFallback(allCandidates, target)?.let { return it }
+
+        // Flexible rescue over everything seen: title-only and
+        // secondary-artist searches often surface the official row under a
+        // label credit or with a longer video runtime. Accepting that close
+        // official version is what makes an imported playlist actually play
+        // instead of sitting as placeholders.
+        TrackMatcher.bestClose(seen.values.toList(), target)?.let { return it }
+
+        // Offline is not "unmatched": a failed search anywhere in the
+        // cascade may be the one that held the song, so with no match in
+        // hand say so and let callers keep the track pending/retryable
+        // instead of recording a miss. A match found despite an earlier
+        // failure already returned above.
+        val failure = firstFailure
+        if (failure != null && searchesFailed > 0) {
+            throw failure
+        }
+        return null
     }
 
     internal fun fallbackQueriesFor(
@@ -371,6 +423,9 @@ object SpotifyImporter {
                 out.add(trimmed)
             }
         }
+        // An ISRC names the exact recording; catalogue search indexes it
+        // often enough that it is worth one query before the guesswork.
+        track.isrc?.trim()?.takeIf { it.isNotBlank() }?.let { addIfNew(it) }
         val cleanTitle = TrackMatcher.titleQuery(target)
         val primaryArtist = TrackMatcher.primaryArtist(track.artist)
         val secondaryArtist = track.artist
@@ -459,7 +514,13 @@ object SpotifyImporter {
                 val sourceTrackId = (data["uri"]?.jsonPrimitive?.contentOrNull
                     ?: data["_uri"]?.jsonPrimitive?.contentOrNull)
                     ?.substringAfterLast(":")?.takeIf { it.isNotBlank() }
-                val album = data["albumOfTrack"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull
+                val albumObj = data["albumOfTrack"]?.jsonObject
+                val album = albumObj?.get("name")?.jsonPrimitive?.contentOrNull
+                val imageUrl = (albumObj?.get("coverArt") as? JsonObject)
+                    ?.let { it["sources"] as? JsonArray }
+                    ?.lastOrNull()
+                    ?.let { (it as? JsonObject)?.get("url") as? JsonPrimitive }
+                    ?.contentOrNull
                 out.add(
                     SpotifyImportTrack(
                         title = title,
@@ -467,6 +528,9 @@ object SpotifyImporter {
                         durationMs = durationMs,
                         sourceTrackId = sourceTrackId,
                         album = album,
+                        imageUrl = imageUrl,
+                        isrc = (data["externalIds"] as? JsonObject)
+                            ?.get("isrc")?.jsonPrimitive?.contentOrNull,
                     ),
                 )
             }
@@ -571,7 +635,7 @@ object SpotifyImporter {
                     val sharedSearch = inFlight.computeIfAbsent(key) {
                         async(Dispatchers.IO) {
                             semaphore.withPermit {
-                                var firstSongCandidate: Song? = null
+                                val seenCandidates = mutableListOf<Song>()
                                 val spotifyTrack = SpotifyTrack(
                                     id = track.sourceTrackId.orEmpty(),
                                     title = track.title,
@@ -579,6 +643,7 @@ object SpotifyImporter {
                                     album = track.album,
                                     durationMs = track.durationMs?.toInt() ?: 0,
                                     imageUrl = track.imageUrl,
+                                    isrc = track.isrc,
                                 )
                                 val strict = try {
                                     matchTrackWith(spotifyTrack) { query, filter ->
@@ -599,11 +664,9 @@ object SpotifyImporter {
                                                     }
                                                 }
                                             }
-                                            if (firstSongCandidate == null && filter == SearchFilter.SONGS) {
-                                                firstSongCandidate = filtered
-                                                    .filterIsInstance<SearchResult.Track>()
-                                                    .firstOrNull()?.song
-                                            }
+                                            seenCandidates += filtered
+                                                .filterIsInstance<SearchResult.Track>()
+                                                .map { it.song }
                                             filtered
                                         }
                                     }
@@ -615,8 +678,21 @@ object SpotifyImporter {
                                     // the whole import.
                                     null
                                 }
+                                // Loose retry still has to look like the
+                                // song: the closest official row, never
+                                // simply the first search result.
                                 val resolved = strict
-                                    ?: firstSongCandidate.takeIf { allowLooseMatches }
+                                    ?: seenCandidates.takeIf { allowLooseMatches }?.let { candidates ->
+                                        TrackMatcher.bestClose(
+                                            candidates.distinctBy { it.videoId },
+                                            TrackMatcher.Target(
+                                                title = track.title,
+                                                artist = track.artist,
+                                                durationSec = track.durationMs?.div(1000)?.toInt(),
+                                                album = track.album,
+                                            ),
+                                        )
+                                    }
                                 if (resolved != null && !allowLooseMatches) {
                                     positiveMatchCache[key] = resolved
                                 }

@@ -41,6 +41,8 @@ data class SpotifyTrack(
     val album: String?,
     val durationMs: Int,
     val imageUrl: String?,
+    /** International Standard Recording Code, when the source service states one. */
+    val isrc: String? = null,
 )
 
 data class SpotifyPlaylistDetails(
@@ -313,6 +315,7 @@ internal fun parseTrackPage(root: JsonObject): Triple<List<SpotifyTrack>, Int, I
             album = album?.str("name"),
             durationMs = data.obj("duration")?.int("totalMilliseconds") ?: 0,
             imageUrl = album?.obj("coverArt")?.arr("sources")?.lastUrl(),
+            isrc = data.obj("externalIds")?.str("isrc"),
         )
     }
     return Triple(items, content.int("totalCount") ?: rawItems.size, rawItems.size)
@@ -339,6 +342,7 @@ internal fun parseLikedPage(root: JsonObject): Triple<List<SpotifyTrack>, Int, I
             album = album?.str("name"),
             durationMs = (data.obj("trackDuration") ?: data.obj("duration"))?.int("totalMilliseconds") ?: 0,
             imageUrl = album?.obj("coverArt")?.arr("sources")?.lastUrl(),
+            isrc = data.obj("externalIds")?.str("isrc"),
         )
     }
     return Triple(items, tracks.int("totalCount") ?: rawItems.size, rawItems.size)
