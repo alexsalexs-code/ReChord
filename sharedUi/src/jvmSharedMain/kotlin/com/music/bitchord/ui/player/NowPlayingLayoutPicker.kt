@@ -110,12 +110,9 @@ fun NowPlayingLayoutPicker(
     val layouts = listOf(
         NowPlayingLayout.DEFAULT,
         NowPlayingLayout.SPEAKER,
-        NowPlayingLayout.SKIN_APPLE,
-        NowPlayingLayout.SKIN_YOUTUBE,
-        NowPlayingLayout.SKIN_SPOTIFY,
-        NowPlayingLayout.SKIN_QOBUZ,
-        NowPlayingLayout.SKIN_DEEZER,
-        NowPlayingLayout.SKIN_SOUNDCLOUD,
+        NowPlayingLayout.VINYL,
+        NowPlayingLayout.POSTER,
+        NowPlayingLayout.TAPE_DECK,
     )
     val pages = rememberPagerState(
         initialPage = layouts.indexOf(initialPage).coerceAtLeast(0),
