@@ -27,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -103,7 +101,7 @@ import com.music.bitchord.ui.components.topBarContentPadding
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.player.PipController
-import com.music.bitchord.ui.player.PipOverlay
+import com.music.bitchord.ui.player.PipAwareContent
 import com.music.bitchord.ui.rememberIsForeground
 import com.music.bitchord.ui.screens.rememberLocalPlaylistExportLauncher
 import com.music.bitchord.ui.screens.rememberLocalPlaylistImportLauncher
@@ -191,23 +189,9 @@ class MainActivity : AppCompatActivity() {
                             .background(windowBackground),
                     ) {
                         BoxWithConstraints(Modifier.fillMaxSize()) {
-                            // In PiP only the video shows, like JW Library:
-                            // the player UI stays composed (so returning is
-                            // seamless) but invisible under the PiP surface.
-                            val inPip by PipController.inPip.collectAsState()
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { alpha = if (inPip) 0f else 1f },
-                            ) {
-                                BitChordApp(
-                                    darkTheme = darkTheme,
-                                    windowWidth = maxWidth,
-                                    windowHeight = maxHeight,
-                                    appBackdrop = appBackdrop,
-                                )
+                            PipAwareContent {
+                                BitChordApp(darkTheme, maxWidth, maxHeight, appBackdrop)
                             }
-                            PipOverlay()
                         }
                     }
                 }
@@ -225,24 +209,18 @@ class MainActivity : AppCompatActivity() {
         PipController.onPipModeChanged(isInPictureInPictureMode)
     }
 
-    override fun onPictureInPictureModeChanged(
-        isInPictureInPictureMode: Boolean,
-        newConfig: android.content.res.Configuration,
-    ) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        PipController.onPipModeChanged(isInPictureInPictureMode)
+    override fun onPictureInPictureModeChanged(inPip: Boolean, cfg: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPip, cfg); PipController.onPipModeChanged(inPip)
     }
 
     override fun onPause() {
-        PipController.sync(this)
-        PipController.onActivityPause(this)
+        PipController.sync(this); PipController.onActivityPause(this)
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        PipController.sync(this)
-        PipController.onActivityResume()
+        PipController.sync(this); PipController.onActivityResume()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =

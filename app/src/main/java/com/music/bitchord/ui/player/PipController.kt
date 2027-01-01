@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.lifecycleScope
 import coil3.compose.AsyncImage
@@ -185,4 +186,15 @@ fun PipOverlay() {
             }
         }
     }
+}
+
+/**
+ * In PiP only the video shows, like JW Library: the app UI stays composed
+ * (so returning is seamless) but invisible under the PiP surface.
+ */
+@Composable
+fun PipAwareContent(content: @Composable () -> Unit) {
+    val inPip by PipController.inPip.collectAsState()
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (inPip) 0f else 1f }) { content() }
+    PipOverlay()
 }
