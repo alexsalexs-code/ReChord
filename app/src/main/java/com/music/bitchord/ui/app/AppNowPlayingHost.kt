@@ -989,10 +989,11 @@ internal fun FullVideoModeEffect(
                 current, convertedFromVideo?.takeIf { convertedAudioId == current.videoId },
             )
             if (video == null) {
-                if (isCurrent()) {
-                    fullVideoMode.value = false
-                    showQueueNotice(versionContext.getString(R.string.no_video_version))
-                }
+                // No real video: improvise with the official audio/cover
+                // as the picture, like Levyra — stay in video mode showing
+                // the cover, no loading spinner and no error notice. The
+                // next song re-runs this effect and tries again.
+                if (isCurrent()) fullVideoSearching.value = false
                 return@LaunchedEffect
             }
             if (!isCurrent()) return@LaunchedEffect
@@ -1008,8 +1009,9 @@ internal fun FullVideoModeEffect(
             if (shown) {
                 awaitCancellation()
             } else if (isCurrent()) {
-                fullVideoMode.value = false
-                showQueueNotice(versionContext.getString(R.string.no_video_version))
+                // Picture could not start: keep the cover as the picture
+                // instead of bouncing out of video mode with an error.
+                fullVideoSearching.value = false
             }
         } finally {
             ownedPicture?.let { MusicVideoEngine.clearCompanion(current, it) }

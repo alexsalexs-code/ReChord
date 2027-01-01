@@ -455,6 +455,14 @@ object YtMusicRepository {
     suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> =
         searchPage(query, filter).map { it.rows }
 
+    /**
+     * Plain YouTube video search for tracks the Music catalogue does not
+     * carry. Import matching only, as its last pass; rows still have to
+     * pass the matcher before anything plays.
+     */
+    suspend fun searchWebVideos(query: String): Result<List<Song>> =
+        call("search:web") { InnertubeParser.parseWebVideoSearch(Innertube.webSearch(query)) }
+
     private fun SearchResult.identityKey(): String = when (this) {
         is SearchResult.TopTrack -> "v:${song.videoId}"
         is SearchResult.Track -> "v:${song.videoId}"
@@ -577,11 +585,32 @@ object YtMusicRepository {
             val candidates = videoSearchFetcher(query)
                 .onFailure { searchFailed = true }
                 .getOrNull()
-                ?.filterIsInstance<SearchResult.Track>()
-                ?.map { it.song }
+                ?.mapNotNull { result ->
+                    when (result) {
+                        is SearchResult.Track -> result.song
+                        is SearchResult.TopTrack -> result.song
+                        else -> null
+                    }
+                }
                 .orEmpty()
             TrackMatcher.bestOfficialCounterpart(candidates, target)?.let { match ->
                 Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
+                putVideoVersionIfCurrent(gen, song.videoId, match)
+                return match
+            }
+        }
+        // Plain YouTube last: an official-audio upload is the picture
+        // other apps improvise with when no real video exists, and some
+        // tracks live only there. Same matcher validation as imports.
+        for (query in TrackMatcher.queries(target).take(2)) {
+            val webCandidates = searchWebVideos(query)
+                .onFailure { searchFailed = true }
+                .getOrNull()
+                .orEmpty()
+            val match = TrackMatcher.bestVideoFallback(webCandidates, target)
+                ?: TrackMatcher.bestClose(webCandidates, target)
+            if (match != null) {
+                Log.d(TAG, "video switch: '${song.title}' -> web '${match.title}' ($query)")
                 putVideoVersionIfCurrent(gen, song.videoId, match)
                 return match
             }

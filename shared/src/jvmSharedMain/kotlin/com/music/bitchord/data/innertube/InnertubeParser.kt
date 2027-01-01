@@ -56,6 +56,32 @@ object InnertubeParser {
      */
     fun parseSearch(response: JsonObject): List<SearchResult> = parseSearchPage(response).rows
 
+    /**
+     * Rows of a plain youtube.com video search ([Innertube.webSearch]):
+     * `videoRenderer` instead of the Music list item. Channel becomes the
+     * artist credit; every row is a video upload, never a catalogue song.
+     */
+    fun parseWebVideoSearch(response: JsonObject): List<Song> =
+        collectRenderers(response, "videoRenderer").mapNotNull { renderer ->
+            val videoId = renderer.s("videoId")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val title = renderer.o("title").runs().ifBlank {
+                renderer.o("title").s("simpleText").orEmpty()
+            }.trim()
+            if (title.isBlank()) return@mapNotNull null
+            val channel = renderer.o("ownerText").runs().ifBlank {
+                renderer.o("longBylineText").runs()
+            }.trim()
+            Song(
+                videoId = videoId,
+                title = title,
+                artist = channel,
+                thumbnailUrl = renderer.o("thumbnail").a("thumbnails").best(),
+                durationText = renderer.o("lengthText").s("simpleText")
+                    ?: renderer.o("lengthText").runs().takeIf { it.isNotBlank() },
+                isVideo = true,
+            )
+        }.distinctBy { it.videoId }
+
     fun parseSearchPage(response: JsonObject, includeVideos: Boolean = false): SearchPage {
         // The "All" tab spreads results across several shelf types (card shelf
         // for the top result, then one shelf per category). Its promoted top
