@@ -231,6 +231,80 @@ object TrackMatcher {
     }
 
     /**
+     * Last-resort rescue for playlist imports: the closest official-looking
+     * row when the strict matcher refused everything.
+     *
+     * Strict matching is right for choosing a stream silently, but on a
+     * 1,400-track import it left hundreds of ordinary songs unmatched —
+     * regional uploads whose runtime drifts past the strict window, rows
+     * credited to the label or a featured singer, titles carrying the
+     * artist's name. The user then faces a playlist that does not play.
+     * This pass keeps the vetoes that matter (a different take — karaoke,
+     * live, remix, cover — never stands in for the original, and the title
+     * core must agree or contain the wanted core) while relaxing the ones
+     * that only describe packaging: runtime may drift up to a minute, and
+     * a disagreeing credit is allowed when the runtime or the album
+     * corroborates the row. Anything weaker stays unmatched rather than
+     * guessing, so a placeholder the user can retry beats a wrong song.
+     */
+    fun bestClose(candidates: List<Song>, target: Target): Song? {
+        val wanted = parseTitle(target.title, target.artist)
+        if (wanted.core.isBlank()) return null
+        return candidates
+            .mapNotNull { candidate -> closeScore(candidate, target, wanted)?.let { candidate to it } }
+            .sortedByDescending { it.second }
+            .firstOrNull()
+            ?.first
+    }
+
+    private fun closeScore(candidate: Song, target: Target, wanted: TitleParts): Int? {
+        val got = parseTitle(candidate.title, candidate.artist)
+        val gotByTarget = parseTitle(candidate.title, target.artist)
+        val exactCore = titleCoreMatches(wanted, got) || titleCoreMatches(wanted, gotByTarget)
+        // Containment covers "Artist Name Song Title" uploads and titles
+        // with a trailing credit the parser kept; short cores are too
+        // generic to contain safely ("Home" inside "Homeless").
+        val contained = !exactCore && wanted.core.length >= 6 &&
+            (got.core.contains(wanted.core) || gotByTarget.core.contains(wanted.core))
+        if (!exactCore && !contained) return null
+        val albumMarks = albumVersionMarkers(candidate.albumName)
+        val effectiveVersions = got.versions + (albumMarks intersect NOVOCAL_TAKES) +
+            (albumMarks intersect wanted.versions)
+        // A different take is never the rescue: every marker the row carries
+        // must be one the wanted track asked for.
+        if (!wanted.versions.containsAll(effectiveVersions)) return null
+        val drift = target.durationSec?.let { expected ->
+            secondsOf(candidate.durationText)?.let { actual -> abs(expected - actual) }
+        }
+        if (drift != null && drift > CLOSE_DURATION_LIMIT_SEC) return null
+        val sharedArtist = sharesArtist(target.artist, candidate.artist) ||
+            titleCreditsArtist(candidate.title, target.artist, wanted.core)
+        val albumAgrees = albumScore(target.album, candidate.albumName) > 0
+        // Runtime alone corroborates only a catalogue song row: a video
+        // upload with the exact runtime and a different artist is exactly
+        // what a cover looks like.
+        val corroborated = sharedArtist || albumAgrees ||
+            (!candidate.isVideo && drift != null && drift <= CLOSE_CREDIT_OVERRIDE_SEC) ||
+            !hasKnownArtist(target.artist)
+        if (!corroborated) return null
+        if (contained && !sharedArtist) return null
+        val explicit = explicitScore(target.isExplicit, candidate.isExplicit) ?: return null
+        return (if (exactCore) 300 else 120) +
+            (if (sharedArtist) 80 else 0) +
+            (if (albumAgrees) ALBUM_EXACT else 0) +
+            explicit +
+            contextScore(wanted, got) -
+            (drift ?: 30) -
+            (if (candidate.isVideo) 15 else 0)
+    }
+
+    /** Rescue runtime ceiling: a video intro or a trimmed fade, not another cut. */
+    private const val CLOSE_DURATION_LIMIT_SEC = 60
+
+    /** Runtime agreement that alone corroborates a disagreeing credit in the rescue pass. */
+    private const val CLOSE_CREDIT_OVERRIDE_SEC = 10
+
+    /**
      * The catalogue counterpart for an explicit song or music-video lookup.
      *
      * A video and the song it promotes can legitimately differ by well over a

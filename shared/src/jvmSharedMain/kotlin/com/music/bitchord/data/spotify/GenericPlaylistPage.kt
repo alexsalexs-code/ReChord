@@ -86,8 +86,16 @@ internal object GenericPlaylistPage {
         return SpotifyImportTrack(
             title = title.trim(),
             artist = artist.trim(),
-            durationMs = parseDurationMs(obj.text("duration")),
-            album = (obj["inAlbum"] as? JsonObject)?.text("name"),
+            durationMs = parseDurationMs(obj.text("duration"))
+                ?: obj.text("durationMs")?.toLongOrNull()
+                ?: obj.text("duration_ms")?.toLongOrNull(),
+            sourceTrackId = obj.text("id") ?: obj.text("trackId"),
+            album = (obj["inAlbum"] as? JsonObject)?.text("name")
+                ?: (obj["album"] as? JsonObject)?.text("name")
+                ?: obj.text("albumName"),
+            imageUrl = obj.text("image") ?: obj.text("imageUrl")
+                ?: obj.text("artworkUrl") ?: obj.text("thumbnailUrl"),
+            isrc = obj.text("isrc") ?: obj.text("ISRC"),
         )
     }
 

@@ -27,6 +27,7 @@ enum class ArtworkSource {
     ITUNES,
     DEEZER,
     YOUTUBE_MUSIC,
+    MUSICBRAINZ,
 }
 
 data class ArtworkCandidate(
@@ -119,17 +120,24 @@ object ArtworkSearchRepository {
             }.orEmpty()
         }
 
+        val musicBrainzJob = async(Dispatchers.IO) {
+            withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
+                runCatching { searchMusicBrainz(trimmed) }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
+
         val itunes = itunesJob.await()
         val deezer = deezerJob.await()
         val ytm = ytmJob.await()
+        val musicBrainz = musicBrainzJob.await()
 
         val seenUrls = HashSet<String>()
         val seenIds = HashSet<String>()
-        val combined = ArrayList<ArtworkCandidate>(itunes.size + deezer.size + ytm.size)
+        val combined = ArrayList<ArtworkCandidate>(itunes.size + deezer.size + ytm.size + musicBrainz.size)
         // Interleave sources so "All" shows variety right at the top.
-        val maxLen = maxOf(itunes.size, deezer.size, ytm.size)
+        val maxLen = maxOf(itunes.size, deezer.size, ytm.size, musicBrainz.size)
         for (i in 0 until maxLen) {
-            for (list in listOf(itunes, deezer, ytm)) {
+            for (list in listOf(itunes, deezer, ytm, musicBrainz)) {
                 val item = list.getOrNull(i) ?: continue
                 if (seenUrls.add(item.fullUrl) && seenIds.add(item.id)) combined.add(item)
             }
@@ -271,6 +279,42 @@ object ArtworkSearchRepository {
                 else -> Unit
             }
             if (out.size >= 16) break
+        }
+        return out
+    }
+
+    /**
+     * Official release covers from MusicBrainz + Cover Art Archive: the
+     * community catalogue other importers use to identify the exact album
+     * edition. No key needed; only releases that state a front cover are
+     * offered, so every candidate URL actually resolves to artwork.
+     */
+    private fun searchMusicBrainz(query: String): List<ArtworkCandidate> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val body = httpGetText(
+            "https://musicbrainz.org/ws/2/release/?query=$encoded&fmt=json&limit=8",
+        ) ?: return emptyList()
+        val arr = JSONObject(body).optJSONArray("releases") ?: JSONArray()
+        val out = ArrayList<ArtworkCandidate>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val mbid = obj.optString("id").takeIf { it.isNotBlank() } ?: continue
+            val hasFront = obj.optJSONObject("cover-art-archive")?.optBoolean("front") == true
+            if (!hasFront) continue
+            val artist = obj.optJSONArray("artist-credit")
+                ?.optJSONObject(0)?.optString("name").orEmpty()
+            out.add(
+                ArtworkCandidate(
+                    id = "musicbrainz:$mbid",
+                    title = obj.optString("title"),
+                    subtitle = artist,
+                    previewUrl = "https://coverartarchive.org/release/$mbid/front-250",
+                    fullUrl = "https://coverartarchive.org/release/$mbid/front-1200",
+                    width = 1200,
+                    height = 1200,
+                    source = ArtworkSource.MUSICBRAINZ,
+                ),
+            )
         }
         return out
     }

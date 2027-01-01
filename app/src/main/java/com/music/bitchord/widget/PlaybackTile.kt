@@ -1,5 +1,6 @@
 package com.music.bitchord.widget
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Build
@@ -31,9 +32,33 @@ class PlaybackTile : TileService() {
     }
 
     override fun onClick() {
-        sendBroadcast(
-            Intent(this, MediaWidgetActions::class.java).setAction(MediaWidgetActions.ACTION_TOGGLE),
-        )
+        // With a queue to resume, a tap plays/pauses it. With nothing
+        // queued the toggle had nothing to act on and the tile looked
+        // dead, so open the app instead — a tap always does something.
+        if (MediaWidgetSnapshot.load(this).hasTrack) {
+            sendBroadcast(
+                Intent(this, MediaWidgetActions::class.java).setAction(MediaWidgetActions.ACTION_TOGGLE),
+            )
+        } else {
+            openApp()
+        }
+    }
+
+    private fun openApp() {
+        val intent = Intent(this, com.music.bitchord.MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val pending = PendingIntent.getActivity(
+                this,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            startActivityAndCollapse(pending)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
     }
 
     private fun draw() {
