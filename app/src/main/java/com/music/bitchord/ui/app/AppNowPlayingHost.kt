@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -470,13 +472,33 @@ internal fun AppNowPlayingContent(
         },
     ) {
         Box {
+        // Player skins (Apple/YouTube/Spotify/Qobuz/Deezer/SoundCloud) use
+        // the classic deck with full square artwork; the skin color fills
+        // the whole player background like Levyra.
+        val skinColor = when (nowPlayingLayout) {
+            com.music.bitchord.data.settings.NowPlayingLayout.SKIN_APPLE -> androidx.compose.ui.graphics.Color(0xFF2A0A12)
+            com.music.bitchord.data.settings.NowPlayingLayout.SKIN_YOUTUBE -> androidx.compose.ui.graphics.Color(0xFF000000)
+            com.music.bitchord.data.settings.NowPlayingLayout.SKIN_SPOTIFY -> androidx.compose.ui.graphics.Color(0xFF0A2E18)
+            com.music.bitchord.data.settings.NowPlayingLayout.SKIN_QOBUZ -> androidx.compose.ui.graphics.Color(0xFF241C08)
+            com.music.bitchord.data.settings.NowPlayingLayout.SKIN_DEEZER -> androidx.compose.ui.graphics.Color(0xFF1E0A38)
+            com.music.bitchord.data.settings.NowPlayingLayout.SKIN_SOUNDCLOUD -> androidx.compose.ui.graphics.Color(0xFF331500)
+            else -> null
+        }
+        if (skinColor != null && AppSettings.redrexAppearance.value) {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier
+                    .fillMaxSize()
+                    .background(skinColor),
+            )
+        }
         NowPlayingScreen(
         song = displayedSong.withLocalAlbumIdIfNeeded(),
         wantsPlayback = controller?.playWhenReady ?: player.isPlaying,
         companionVideoId = activeCompanionId,
         layout = effectiveNowPlayingLayout(
-            savedLayout = if (AppSettings.redrexAppearance.value) nowPlayingLayout
-                else com.music.bitchord.data.settings.NowPlayingLayout.DEFAULT,
+            savedLayout = if (!AppSettings.redrexAppearance.value) com.music.bitchord.data.settings.NowPlayingLayout.DEFAULT
+                else if (skinColor != null) com.music.bitchord.data.settings.NowPlayingLayout.DEFAULT
+                else nowPlayingLayout,
             song = displayedSong,
             companionVideoId = activeCompanionId,
             fullVideoMode = shell.fullVideoMode,
