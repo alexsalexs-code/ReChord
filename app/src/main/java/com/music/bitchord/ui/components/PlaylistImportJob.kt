@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import android.content.Context
 import com.music.bitchord.data.LocalLibraryIndex
 import com.music.bitchord.data.spotify.LocalPlaylistStore
 import com.music.bitchord.data.spotify.PlaylistLinkImporter
@@ -35,9 +36,10 @@ object PlaylistImportJob {
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
-    fun start(link: String, language: String?) {
+    fun start(context: Context, link: String, language: String?) {
         job?.cancel()
         _state.value = State.Running(link, 0, 0)
+        PlaylistImportService.start(context)
         val highestDone = AtomicInteger(0)
         job = scope.launch {
             try {
@@ -65,12 +67,13 @@ object PlaylistImportJob {
         }
     }
 
-    fun retryMissed(language: String?) {
+    fun retryMissed(context: Context, language: String?) {
         val current = (_state.value as? State.Done) ?: return
         if (current.preview.missed.isEmpty()) return
         val link = current.link
         val highestDone = AtomicInteger(0)
         _state.value = State.Running(link, 0, current.preview.missed.size)
+        PlaylistImportService.start(context)
         job = scope.launch {
             try {
                 val (rescued, stillMissed) = PlaylistLinkImporter.retryMissed(

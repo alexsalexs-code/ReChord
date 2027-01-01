@@ -171,12 +171,12 @@ fun SpotifyImportAlert(
         val cleaned = PlaylistLinkImporter.extractSupportedUrl(link) ?: link.trim()
         if (cleaned != link) link = cleaned
         copiedNotice = false
-        PlaylistImportJob.start(cleaned, effectiveLanguage())
+        PlaylistImportJob.start(context, cleaned, effectiveLanguage())
     }
 
     fun retryMissedLoose() {
         copiedNotice = false
-        PlaylistImportJob.retryMissed(effectiveLanguage())
+        PlaylistImportJob.retryMissed(context, effectiveLanguage())
     }
 
     BackHandler(enabled = true) {

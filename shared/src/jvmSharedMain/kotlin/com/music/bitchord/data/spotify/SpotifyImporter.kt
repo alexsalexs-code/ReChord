@@ -593,6 +593,7 @@ object SpotifyImporter {
     }
 
     private const val MATCH_CONCURRENCY = 8
+    private const val MATCH_RETRY_BACKOFF_MS = 1_500L
     private const val MAX_MATCH_CACHE_ENTRIES = 5_000
 
     private val positiveMatchCache: MutableMap<String, Song> = Collections.synchronizedMap(
@@ -692,7 +693,19 @@ object SpotifyImporter {
                                     imageUrl = track.imageUrl,
                                     isrc = track.isrc,
                                 )
-                                val strict = try {
+                                // One retry after a failed cascade: under
+                                // an 8-wide import, transient rate-limit /
+                                // parse-queue failures left even famous
+                                // songs unmatched (Blinding Lights, Save
+                                // Your Tears) while the same search a
+                                // moment later answers fine. A clean miss
+                                // is not retried, so true misses do not
+                                // pay for a second cascade.
+                                var strict: Song? = null
+                                var cascadeFailed = false
+                                for (attempt in 0..1) {
+                                    if (attempt > 0) kotlinx.coroutines.delay(MATCH_RETRY_BACKOFF_MS)
+                                    strict = try {
                                     matchTrackWith(
                                         spotifyTrack,
                                         webSearch = { query ->
@@ -722,13 +735,26 @@ object SpotifyImporter {
                                             filtered
                                         }
                                     }
-                                } catch (cancel: CancellationException) {
-                                    throw cancel
-                                } catch (_: Exception) {
-                                    // A failed search leaves the track unmatched
-                                    // (kept as a placeholder) instead of failing
-                                    // the whole import.
-                                    null
+                                    } catch (cancel: CancellationException) {
+                                        throw cancel
+                                    } catch (_: Exception) {
+                                        cascadeFailed = true
+                                        // A failed search leaves the track
+                                        // unmatched (kept as a placeholder)
+                                        // instead of failing the whole import.
+                                        null
+                                    }
+                                    if (strict != null) break
+                                    // Only a cascade that threw is worth a
+                                    // second ask; matchTrackWith throws
+                                    // exactly when a search failed and no
+                                    // match was found, which the catch
+                                    // above turned into null. seenCandidates
+                                    // staying empty is the failure signal:
+                                    // a clean miss saw candidates and
+                                    // refused them all.
+                                    if (!cascadeFailed && seenCandidates.isNotEmpty()) break
+                                    cascadeFailed = false
                                 }
                                 // Loose retry still has to look like the
                                 // song: the closest official row, never

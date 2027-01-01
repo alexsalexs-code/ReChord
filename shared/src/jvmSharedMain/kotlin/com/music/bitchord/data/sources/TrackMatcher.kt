@@ -570,6 +570,41 @@ object TrackMatcher {
     fun matches(candidate: Song, title: String, artist: String, durationSec: Int? = null): Boolean =
         score(candidate, Target(title, artist, durationSec)) != null
 
+    /** Identity key for indexing a library by title core, packaging aside. */
+    fun coreTitleKey(title: String, artist: String = ""): String = parseTitle(title, artist).core
+
+    /**
+     * Whether a file already on the phone is [target], for playlist import.
+     *
+     * Local tags disagree with streaming metadata constantly — featured
+     * credits in the title, a missing duration, the album artist instead of
+     * the track artist — and the strict matcher then sends the track back
+     * out to online search even though the user owns it (1,321 local songs
+     * vs a 1,395-track playlist should leave only the difference to look
+     * up). Title core must agree, a different take (live/remix/cover) the
+     * target did not ask for still vetoes, and either a shared artist or a
+     * close runtime must corroborate.
+     */
+    fun matchesLocal(candidate: Song, target: Target): Boolean {
+        val wanted = parseTitle(target.title, target.artist)
+        if (wanted.core.isBlank()) return false
+        val got = parseTitle(candidate.title, candidate.artist)
+        val gotByTarget = parseTitle(candidate.title, target.artist)
+        if (!titleCoreMatches(wanted, got) && !titleCoreMatches(wanted, gotByTarget)) return false
+        if (!wanted.versions.containsAll(got.versions)) return false
+        val drift = target.durationSec?.let { expected ->
+            secondsOf(candidate.durationText)?.let { actual -> abs(expected - actual) }
+        }
+        if (drift != null && drift > LOCAL_DURATION_LIMIT_SEC) return false
+        return sharesArtist(target.artist, candidate.artist) ||
+            titleCreditsArtist(candidate.title, target.artist, wanted.core) ||
+            (drift != null && drift <= CLOSE_CREDIT_OVERRIDE_SEC) ||
+            !hasKnownArtist(target.artist) || !hasKnownArtist(candidate.artist)
+    }
+
+    /** Local file vs streaming runtime: a trimmed fade, not another cut. */
+    private const val LOCAL_DURATION_LIMIT_SEC = 20
+
     // ── Title ───────────────────────────────────────────────────────────────
 
     /**

@@ -314,6 +314,15 @@ object PlaylistLinkImporter {
             }
             val key = TrackMatcher.titleQuery(TrackMatcher.targetOf(song)).lowercase()
             if (key.isNotBlank()) byTitle.getOrPut(key) { mutableListOf() }.add(song)
+            // Local files are also indexed by title core: their tags carry
+            // packaging the streaming title does not, and they must be
+            // preferred over an online search for the same recording.
+            if (song.localUri != null) {
+                val core = TrackMatcher.coreTitleKey(song.title, song.artist)
+                if (core.isNotBlank() && core != key) {
+                    byTitle.getOrPut(core) { mutableListOf() }.add(song)
+                }
+            }
         }
         val usedVideoIds = HashSet<String>()
         val known = mutableListOf<Pair<SpotifyImportTrack, Song>>()
@@ -322,10 +331,21 @@ object PlaylistLinkImporter {
             val byId = track.sourceTrackId?.let { bySourceId["sp:$it"] }
                 ?.takeIf { it.videoId !in usedVideoIds }
             val match = byId ?: run {
-                val key = TrackMatcher.titleQuery(
-                    TrackMatcher.Target(track.title, track.artist, track.durationMs?.div(1000)?.toInt(), track.album),
-                ).lowercase()
-                byTitle[key].orEmpty().firstOrNull { song ->
+                val target = TrackMatcher.Target(
+                    track.title, track.artist, track.durationMs?.div(1000)?.toInt(), track.album,
+                )
+                val keys = listOf(
+                    TrackMatcher.titleQuery(target).lowercase(),
+                    TrackMatcher.coreTitleKey(track.title, track.artist),
+                ).distinct()
+                val candidates = keys.flatMap { byTitle[it].orEmpty() }.distinctBy { it.videoId }
+                // Phone first: a local file that is this recording wins
+                // over any stored streaming row, and is never re-searched
+                // online.
+                candidates.firstOrNull { song ->
+                    song.localUri != null && song.videoId !in usedVideoIds &&
+                        TrackMatcher.matchesLocal(song, target)
+                } ?: candidates.firstOrNull { song ->
                     song.videoId !in usedVideoIds &&
                         TrackMatcher.matches(song, track.title, track.artist, track.durationMs?.div(1000)?.toInt())
                 }
