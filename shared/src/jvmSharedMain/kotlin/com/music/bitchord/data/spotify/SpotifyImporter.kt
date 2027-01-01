@@ -206,7 +206,14 @@ object SpotifyImporter {
                             album = (obj["album"] as? JsonObject)
                                 ?.get("name")?.jsonPrimitive?.contentOrNull
                                 ?: obj["albumName"]?.jsonPrimitive?.contentOrNull,
-                            imageUrl = obj["imageUrl"]?.jsonPrimitive?.contentOrNull,
+                            // The track's own album cover; the embed's
+                            // per-track imageUrl is not always the track's.
+                            imageUrl = ((obj["album"] as? JsonObject)?.get("coverArt") as? JsonObject)
+                                ?.let { it["sources"] as? JsonArray }
+                                ?.lastOrNull()
+                                ?.let { (it as? JsonObject)?.get("url") as? JsonPrimitive }
+                                ?.contentOrNull
+                                ?: obj["imageUrl"]?.jsonPrimitive?.contentOrNull,
                             isrc = (obj["externalIds"] as? JsonObject)
                                 ?.get("isrc")?.jsonPrimitive?.contentOrNull,
                         ),

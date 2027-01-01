@@ -367,14 +367,17 @@ object PlaylistLinkImporter {
      * tap on the row retries the match. [SPOTIFY_MISSING_PREFIX] rows are
      * already excluded from playback queues and YouTube Music uploads.
      */
-    internal fun placeholderSong(track: SpotifyImportTrack): Song {
+    internal fun placeholderSong(track: SpotifyImportTrack, playlistCoverUrl: String? = null): Song {
         val identity = track.sourceTrackId?.takeIf { it.isNotBlank() }
             ?: Integer.toHexString("${track.title}|${track.artist}".lowercase().hashCode())
         return Song(
             videoId = SPOTIFY_MISSING_PREFIX + identity,
             title = track.title,
             artist = track.artist,
-            thumbnailUrl = track.imageUrl,
+            // Its own cover only: an image shared with the playlist cover
+            // is not this track's artwork (every missed row once wore the
+            // same stranger's cover); no cover beats a wrong one.
+            thumbnailUrl = track.imageUrl?.takeIf { it.isNotBlank() && it != playlistCoverUrl },
             durationText = track.durationMs?.takeIf { it > 0 }?.let { ms ->
                 "%d:%02d".format(ms / 60000, ms / 1000 % 60)
             },
@@ -431,7 +434,7 @@ object PlaylistLinkImporter {
                 // Tag the source id so the next re-import recognises this
                 // exact track without any title matching.
                 track.sourceTrackId?.let { song.copy(setVideoId = "sp:$it") } ?: song
-            } ?: placeholderSong(track)
+            } ?: placeholderSong(track, coverUrl)
         }.distinctBy { it.videoId }
         val missed = resolved.filter { it.second == null }.map { it.first }
         val knownVideoIds = known.mapTo(HashSet()) { it.second.videoId }

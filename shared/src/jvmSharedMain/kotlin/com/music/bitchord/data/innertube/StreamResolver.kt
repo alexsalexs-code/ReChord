@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -1196,6 +1197,8 @@ object StreamResolver {
     /** Separate from [extractionGate] so a slow or abandoned video fetch never blocks audio. */
     private val videoExtractionGate = Mutex()
 
+    private const val VIDEO_GATE_WAIT_MS = 10_000L
+
     /**
      * Video picture failsafe via NewPipeExtractor when InnerTubeX cannot serve
      * a video stream (for example, when YouTube rotates its player script faster
@@ -1206,7 +1209,14 @@ object StreamResolver {
         maxHeight: Int,
     ): InnerTubeXResolver.VideoStream? = try {
         init
-        videoExtractionGate.withLock {
+        // Bounded wait for the gate: a stuck extraction (blocking fetchPage
+        // ignores cancellation) must not leave every later video loading
+        // forever behind it; skipping the fallback shows the cover instead.
+        val gate = withTimeoutOrNull(VIDEO_GATE_WAIT_MS) {
+            videoExtractionGate.lock()
+            true
+        } ?: return null
+        try {
             withContext(Dispatchers.IO) {
                 val waited = MonotonicClock.nowMs()
                 val extractor = ServiceList.YouTube.getStreamExtractor(
@@ -1259,6 +1269,8 @@ object StreamResolver {
                     profileId = "newpipe",
                 )
             }
+        } finally {
+            if (gate) videoExtractionGate.unlock()
         }
     } catch (e: CancellationException) {
         throw e
