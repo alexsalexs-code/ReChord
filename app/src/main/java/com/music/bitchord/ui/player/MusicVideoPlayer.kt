@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -244,6 +247,11 @@ object MusicVideoEngine {
         }
     }
 
+    private val _currentSong = MutableStateFlow<Song?>(null)
+
+    /** The audio track now playing, for the PiP cover fallback. */
+    val currentSong: StateFlow<Song?> = _currentSong.asStateFlow()
+
     private val _shownVideoId = MutableStateFlow<String?>(null)
 
     /** The video whose frames are on screen now, once its first one has landed. */
@@ -279,6 +287,7 @@ object MusicVideoEngine {
 
     private val controllerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            _currentSong.value = mediaItem?.toSong() ?: controller?.currentMediaItem?.toSong()
             if (companion != null && activeCompanion() == null) clearCompanion() else refresh()
         }
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -368,6 +377,7 @@ object MusicVideoEngine {
         this.controller = controller
         if (companion != null && activeCompanion() == null) clearCompanion()
         controller?.addListener(controllerListener)
+        _currentSong.value = controller?.currentMediaItem?.toSong()
         _playing.value = controller?.isPlaying == true
         refresh()
     }
@@ -422,6 +432,10 @@ object MusicVideoEngine {
         val audio = controller?.currentMediaItem?.toSong() ?: return null
         return picture.takeIf { it.audioId == audio.videoId && it.queueEntryId == audio.queueEntryId }
     }
+
+    /** Whether the companion picture belongs to [song], not a previous track. */
+    fun hasCompanionFor(song: Song): Boolean =
+        companion?.let { it.audioId == song.videoId && it.queueEntryId == song.queueEntryId } == true
 
     fun clearCompanion() {
         alignmentJob?.cancel()
@@ -835,6 +849,7 @@ object MusicVideoEngine {
             loadedProfile = stream.profileId
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
             val playing = controller?.isPlaying == true
+            top()?.let { exo.setVideoTextureView(it) }
             exo.setMediaSource(source, picturePosition(start + if (playing) seekLeadMs else 0L))
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
@@ -899,6 +914,9 @@ object MusicVideoEngine {
         _frameOn.value = null
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
         player?.let {
+            // Drop the last frame now: a TextureView otherwise keeps showing
+            // the previous song's picture after a track change in PiP.
+            top()?.let { view -> it.clearVideoTextureView(view) }
             it.stop()
             it.clearMediaItems()
         }
@@ -1000,7 +1018,10 @@ internal fun AndroidMusicVideo(
     /** Which surface wins when two are mounted: the full player's, over the mini player's. */
     priority: Int = 1,
 ) {
-    val foreground = rememberIsForeground() || PipController.inPip.collectAsStateWithLifecycle().value
+    val inPip = PipController.inPip.collectAsState().value
+    // In PiP only the PiP surface (priority 10) may hold the decoder; the
+    // hidden player surfaces must not take it back on a track change.
+    val foreground = if (inPip) priority == 10 else rememberIsForeground()
     var view by remember { mutableStateOf<TextureView?>(null) }
     DisposableEffect(view, foreground, priority) {
         val target = view
@@ -1046,7 +1067,23 @@ internal fun AndroidMusicVideo(
         label = "musicVideoAlpha",
     )
 
-    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+    Box(
+        modifier
+            .clipToBounds()
+            .onGloballyPositioned { coords ->
+                // The full player's picture tells PiP where the video sits,
+                // so the shrink lands on the video alone.
+                if (priority == 1 && rendered) {
+                    val b = coords.boundsInWindow()
+                    PipController.reportVideoBounds(
+                        android.graphics.Rect(
+                            b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt(),
+                        ),
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
         AndroidView(
             factory = { context ->
                 TextureView(context).apply {

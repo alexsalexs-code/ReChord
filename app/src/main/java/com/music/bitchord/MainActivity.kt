@@ -63,8 +63,6 @@ import com.music.bitchord.playback.autoplayEnabledFor
 import com.music.bitchord.playback.rememberMediaController
 import com.music.bitchord.playback.rememberPlayerReads
 import com.music.bitchord.ui.MainViewModel
-import com.music.bitchord.ui.player.PipController
-import com.music.bitchord.ui.player.PipOverlay
 import com.music.bitchord.ui.app.AppBottomChromeBars
 import com.music.bitchord.ui.app.AppBrowseActionsHost
 import com.music.bitchord.ui.app.AppChromeDialogsHost
@@ -102,6 +100,8 @@ import com.music.bitchord.ui.components.isGlassSupported
 import com.music.bitchord.ui.components.topBarContentPadding
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
+import com.music.bitchord.ui.player.PipController
+import com.music.bitchord.ui.player.PipAwareContent
 import com.music.bitchord.ui.rememberIsForeground
 import com.music.bitchord.ui.screens.rememberLocalPlaylistExportLauncher
 import com.music.bitchord.ui.screens.rememberLocalPlaylistImportLauncher
@@ -189,13 +189,9 @@ class MainActivity : AppCompatActivity() {
                             .background(windowBackground),
                     ) {
                         BoxWithConstraints(Modifier.fillMaxSize()) {
-                            BitChordApp(
-                                darkTheme = darkTheme,
-                                windowWidth = maxWidth,
-                                windowHeight = maxHeight,
-                                appBackdrop = appBackdrop,
-                            )
-                            PipOverlay()
+                            PipAwareContent {
+                                BitChordApp(darkTheme, maxWidth, maxHeight, appBackdrop)
+                            }
                         }
                     }
                 }
@@ -213,14 +209,18 @@ class MainActivity : AppCompatActivity() {
         PipController.onPipModeChanged(isInPictureInPictureMode)
     }
 
+    override fun onPictureInPictureModeChanged(inPip: Boolean, cfg: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPip, cfg); PipController.onPipModeChanged(inPip)
+    }
+
     override fun onPause() {
-        PipController.onActivityPause(this)
+        PipController.sync(this); PipController.onActivityPause(this)
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        PipController.onActivityResume()
+        PipController.sync(this); PipController.onActivityResume()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =

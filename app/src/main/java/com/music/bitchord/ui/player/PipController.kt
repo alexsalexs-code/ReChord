@@ -3,25 +3,28 @@ package com.music.bitchord.ui.player
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Build
 import android.os.PowerManager
-import android.graphics.Rect
 import android.util.Rational
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.lifecycleScope
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -42,6 +45,13 @@ object PipController {
     private var bindJob: Job? = null
     private var leaveHintAt: Long = 0L
 
+    /** Bounds of the video itself in the window, for the shrink animation. */
+    private val _videoBounds = MutableStateFlow<Rect?>(null)
+
+    fun reportVideoBounds(rect: Rect) {
+        if (!rect.isEmpty && _videoBounds.value != rect) _videoBounds.value = Rect(rect)
+    }
+
     /** A picture is on screen, playing or paused: leaving must shrink it. */
     private fun videoShowing(): Boolean = MusicVideoEngine.shownVideoId.value != null
 
@@ -49,11 +59,13 @@ object PipController {
         val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
         // MIUI's shrink animation wants to know where the picture sits;
         // without a source rect some builds drop the transition entirely.
-        runCatching {
-            val rect = Rect()
-            activity.window.decorView.getGlobalVisibleRect(rect)
-            if (!rect.isEmpty) builder.setSourceRectHint(rect)
-        }
+        // The hint must be the video's own rectangle, not the whole window:
+        // with the full decor view MIUI shrinks a crop of the player screen
+        // into the thumbnail instead of the picture alone.
+        val hint = _videoBounds.value?.takeIf { !it.isEmpty } ?: runCatching {
+            Rect().also { activity.window.decorView.getGlobalVisibleRect(it) }
+        }.getOrNull()?.takeIf { !it.isEmpty }
+        hint?.let { builder.setSourceRectHint(it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(autoEnter)
             builder.setSeamlessResizeEnabled(true)
@@ -77,8 +89,11 @@ object PipController {
         if (!supported(activity)) return
         bindJob?.cancel()
         bindJob = activity.lifecycleScope.launch {
-            combine(MusicVideoEngine.shownVideoId, MusicVideoEngine.playing) { shown, _ -> shown != null }
-                .distinctUntilChanged()
+            combine(
+                MusicVideoEngine.shownVideoId,
+                MusicVideoEngine.playing,
+                _videoBounds,
+            ) { shown, _, _ -> shown != null }
                 .collect { showing ->
                     if (!activity.isInPictureInPictureMode) {
                         runCatching { activity.setPictureInPictureParams(params(activity, showing)) }
@@ -98,6 +113,11 @@ object PipController {
     fun onPipModeChanged(inPip: Boolean) {
         _inPip.value = inPip
         if (inPip) MusicVideoEngine.keepPictureInBackground = true
+    }
+
+    /** MIUI does not always deliver the mode callback; trust the activity. */
+    fun sync(activity: Activity) {
+        if (supported(activity)) onPipModeChanged(activity.isInPictureInPictureMode)
     }
 
     /**
@@ -130,18 +150,51 @@ object PipController {
 /** The PiP window's whole content: the video, edge to edge, nothing else. */
 @Composable
 fun PipOverlay() {
-    val inPip by PipController.inPip.collectAsStateWithLifecycle()
+    // Plain collectAsState, not lifecycle-bound: in PiP the activity is
+    // paused, and a lifecycle-bound collector can miss the mode change and
+    // leave the player screen showing in the thumbnail.
+    val inPip by PipController.inPip.collectAsState()
     if (!inPip) return
-    val videoId by MusicVideoEngine.shownVideoId.collectAsStateWithLifecycle()
+    val videoId by MusicVideoEngine.shownVideoId.collectAsState()
+    val song by MusicVideoEngine.currentSong.collectAsState()
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        videoId?.let { id ->
-            AndroidMusicVideo(
-                videoId = id,
-                fit = true,
-                onRenderedChanged = {},
-                modifier = Modifier.fillMaxSize(),
-                priority = 10,
-            )
+        val id = videoId
+        if (id != null) {
+            // A fresh surface per video, so a track change can never leave
+            // the previous song's frame frozen in the thumbnail.
+            key(id) {
+                AndroidMusicVideo(
+                    videoId = id,
+                    fit = true,
+                    onRenderedChanged = {},
+                    modifier = Modifier.fillMaxSize(),
+                    priority = 10,
+                )
+            }
+        } else {
+            // No picture for this track (yet, or at all): its own cover,
+            // keyed by track so it changes with the song.
+            song?.let { current ->
+                key(current.videoId) {
+                    AsyncImage(
+                        model = current.thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
     }
+}
+
+/**
+ * In PiP only the video shows, like JW Library: the app UI stays composed
+ * (so returning is seamless) but invisible under the PiP surface.
+ */
+@Composable
+fun PipAwareContent(content: @Composable () -> Unit) {
+    val inPip by PipController.inPip.collectAsState()
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (inPip) 0f else 1f }) { content() }
+    PipOverlay()
 }
