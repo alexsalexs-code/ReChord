@@ -1,6 +1,7 @@
 package com.music.bitchord.data.spotify
 
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.PlaybackPriority
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
@@ -354,6 +355,9 @@ object SpotifyImporter {
         var searchesFailed = 0
         var firstFailure: Throwable? = null
         suspend fun runSearch(query: String, filter: SearchFilter): List<Song> {
+            // Playback (the video picture) goes first: matching waits
+            // between searches instead of starving it during an import.
+            PlaybackPriority.awaitClear()
             val result = try {
                 search(query, filter)
             } catch (cancel: CancellationException) {
@@ -420,6 +424,7 @@ object SpotifyImporter {
         val webQueries = listOf(primaryQuery, "${track.title} ${track.artist}".trim())
             .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
         for (webQuery in webQueries) {
+            PlaybackPriority.awaitClear()
             val webCandidates = try {
                 webSearch(webQuery)
             } catch (cancel: CancellationException) {

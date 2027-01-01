@@ -77,6 +77,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.PlaybackPriority
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -136,6 +137,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -923,8 +925,17 @@ internal fun effectiveNowPlayingLayout(
     fullVideoMode: Boolean,
 ): NowPlayingLayout = savedLayout
 
+/** Bound on finding the video counterpart before showing the cover instead. */
+private const val VIDEO_LOOKUP_TIMEOUT_MS = 20_000L
+
 internal suspend fun resolveVideoPicture(song: Song, knownVideo: Song? = null): Song? = knownVideo ?: try {
-    YtMusicRepository.resolveVideo(song)
+    // Foreground playback work: a playlist import matching in the
+    // background yields between its searches, and the lookup is bounded
+    // so a slow network falls back to the cover picture instead of
+    // leaving the play button spinning forever.
+    PlaybackPriority.withPriority {
+        withTimeoutOrNull(VIDEO_LOOKUP_TIMEOUT_MS) { YtMusicRepository.resolveVideo(song) }
+    }
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
