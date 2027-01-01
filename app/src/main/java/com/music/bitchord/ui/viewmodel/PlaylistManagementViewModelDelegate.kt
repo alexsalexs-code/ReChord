@@ -223,9 +223,17 @@ internal class PlaylistManagementViewModelDelegate(
                     durationMs = durationMs,
                     imageUrl = song.thumbnailUrl,
                 )
-                val matched = com.music.bitchord.data.spotify.SpotifyImporter
-                    .matchTrackCached(track, bypassCache = true)
-                    ?: return@runCatching null
+                // Broad retry (flexible queries + close official rescue).
+                // A search failure here is "not found yet", never a bare
+                // Error: the row stays in the playlist to retry again.
+                val matched = try {
+                    com.music.bitchord.data.spotify.SpotifyImporter
+                        .matchTrackCached(track, bypassCache = true)
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    null
+                } ?: return@runCatching null
                 val replacement = matched.copy(
                     thumbnailUrl = matched.thumbnailUrl ?: song.thumbnailUrl,
                     setVideoId = song.setVideoId ?: matched.setVideoId,
