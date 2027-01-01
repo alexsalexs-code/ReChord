@@ -149,6 +149,31 @@ object MusicVideoEngine {
             if (value) refresh()
         }
 
+    /**
+     * Whether the app itself is on screen. Browsing the library with a
+     * video playing keeps the picture loaded and in sync, so returning to
+     * the player shows it at once instead of reloading it from the network
+     * over a white loading frame; leaving the app without PiP still lets
+     * it go after the grace period, as before.
+     */
+    @Volatile
+    var appInForeground: Boolean = true
+        set(value) {
+            field = value
+            if (!value) scheduleGraceUnload()
+        }
+
+    private fun keepLoadedWithoutSurface(): Boolean =
+        keepPictureInBackground || (appInForeground && controller?.isPlaying == true)
+
+    private fun scheduleGraceUnload() {
+        releaseJob?.cancel()
+        releaseJob = scope.launch {
+            delay(RELEASE_GRACE_MS)
+            if (surfaces.isEmpty() && !keepLoadedWithoutSurface()) unload()
+        }
+    }
+
     private var appContext: Context? = null
     private var controller: Player? = null
     private var player: ExoPlayer? = null
@@ -412,10 +437,7 @@ object MusicVideoEngine {
                 repaint()
             } else {
                 exo.clearVideoTextureView(view)
-                releaseJob = scope.launch {
-                    delay(RELEASE_GRACE_MS)
-                    if (surfaces.isEmpty() && !keepPictureInBackground) unload()
-                }
+                scheduleGraceUnload()
             }
         }
     }
@@ -637,11 +659,12 @@ object MusicVideoEngine {
     }
 
     private fun refresh() {
-        val song = if (surfaces.isEmpty() && !keepPictureInBackground) null else wanted()
+        val wantedSong = wanted()
+        val song = if (surfaces.isEmpty() && !keepLoadedWithoutSurface()) null else wantedSong
         if (song == null) {
             // The picture is kept through the grace period after its last
             // surface goes; a track change to one with none drops it now.
-            if (surfaces.isNotEmpty() || wanted()?.videoId != loadedId) unload()
+            if (surfaces.isNotEmpty() || wantedSong?.videoId != loadedId) unload()
             return
         }
         if (song.videoId == loadedId) {

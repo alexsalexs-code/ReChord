@@ -192,6 +192,7 @@ object PipController {
      * auto-enter can land after this pause, with no callback.
      */
     fun onActivityPause(activity: Activity) {
+        MusicVideoEngine.appInForeground = false
         val power = activity.getSystemService(PowerManager::class.java)
         if (power?.isInteractive == false) {
             if (videoShowing()) MusicVideoEngine.keepPictureInBackground = true
@@ -210,6 +211,7 @@ object PipController {
     }
 
     fun onActivityResume() {
+        MusicVideoEngine.appInForeground = true
         if (!_inPip.value) MusicVideoEngine.keepPictureInBackground = false
     }
 }
