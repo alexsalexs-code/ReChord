@@ -207,6 +207,8 @@ fun SongActionsMenu(
      */
     resolvingLinks: Boolean = false,
     onNowPlayingLayout: (() -> Unit)? = null,
+    /** Visualizer shortcut next to the player design row (player menu only). */
+    showVisualizer: Boolean = false,
     onVideoMode: (() -> Unit)? = null,
     onEqualizer: (() -> Unit)? = null,
     equalizerValue: String? = null,
@@ -232,6 +234,7 @@ fun SongActionsMenu(
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
+    var pickingVisualizer by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(
         song = song,
@@ -320,10 +323,13 @@ fun SongActionsMenu(
 
         val showVideoActions = showVideoMenuActions(localOnly)
         val showStartRadio = showStartRadioAction(localOnly)
-        if (onNowPlayingLayout != null || (onVideoMode != null && showVideoActions) || onEqualizer != null || onSpeedPitch != null) {
+        if (onNowPlayingLayout != null || showVisualizer || (onVideoMode != null && showVideoActions) || onEqualizer != null || onSpeedPitch != null) {
             if (startsGroup()) IosMenuSeparator()
             onNowPlayingLayout?.let {
                 ActionRow(SfIcons.Appearance, stringResource(R.string.now_playing_layout), accent = palette.accent, onClick = it)
+            }
+            if (showVisualizer) {
+                VisualizerStyleActionRow(accent = palette.accent) { pickingVisualizer = true }
             }
             if (showVideoActions) onVideoMode?.let {
                 ActionRow(SfIcons.Video, stringResource(R.string.video_mode), accent = palette.accent, onClick = it)
@@ -673,7 +679,9 @@ fun SongActionsMenu(
         Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             // The player's menu has the sleep timer, and swaps its rows for
             // the picker in place.
-            if (pickingSleepTimer) {
+            if (pickingVisualizer) {
+                VisualizerStylePicker(palette = palette, onBack = { pickingVisualizer = false })
+            } else if (pickingSleepTimer) {
                 SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
             } else {
                 rows()
@@ -940,7 +948,7 @@ private fun SleepTimerPicker(palette: ArtworkPalette, onBack: () -> Unit) {
  * sub-page, not a page's.
  */
 @Composable
-private fun SleepTimerHeader(title: String, subtitle: String, onBack: () -> Unit) {
+internal fun SleepTimerHeader(title: String, subtitle: String, onBack: () -> Unit) {
     val colors = iosMenuColors()
     Row(
         modifier = Modifier

@@ -387,6 +387,7 @@ internal fun AppSongMenuBody(
         onNowPlayingLayout = if (fromPlayer) {
             { modals.songActions = null; shell.showPlayerLayouts = true }
         } else null,
+        showVisualizer = fromPlayer,
         onVideoMode = if (fromPlayer &&
             !shell.fullVideoMode &&
             MusicVideoEngine.companionVideoId.value == null &&
