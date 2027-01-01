@@ -23,7 +23,7 @@ import java.util.Locale
 /**
  * Where a downloaded track goes, and how it gets there.
  *
- * The destination is the device's own Music folder, in a `ReChord`
+ * The destination is the device's own Music folder, in a `RedRex`
  * subfolder — somewhere the file manager lists, other players can open, and a
  * user can back up or delete without going through this app. That choice is
  * what makes this class necessary at all: an app-private directory would be
@@ -60,8 +60,20 @@ object DownloadStore {
 
     private const val TAG = "BitChord"
 
-    /** The subfolder of Music that everything lands in. */
-    const val FOLDER = "ReChord"
+    /** The subfolder of Music that new downloads land in. */
+    const val FOLDER = "RedRex"
+
+    /**
+     * Subfolders earlier versions downloaded into, newest first. They are
+     * never written to again, but everything already saved there must stay
+     * recognised — as an existing copy, so a re-download adopts it instead
+     * of duplicating it into [FOLDER], and in local music — or updating
+     * would look like the downloads were lost.
+     */
+    val LEGACY_FOLDERS = listOf("ReChord", "BitChord")
+
+    /** [FOLDER] plus [LEGACY_FOLDERS]: every Music subfolder downloads may live in. */
+    val ALL_FOLDERS = listOf(FOLDER) + LEGACY_FOLDERS
 
     private val relativePath: String get() = "${Environment.DIRECTORY_MUSIC ?: "Music"}/$FOLDER"
 
@@ -278,6 +290,18 @@ object DownloadStore {
         return if (clean.isEmpty()) relativePath else "$relativePath/$clean"
     }
 
+    /**
+     * [mediaStoreRelativePath] for [FOLDER] and each legacy folder, in that
+     * order — where a file saved under [relativeFolder] may already be.
+     */
+    internal fun mediaStoreRelativePaths(relativeFolder: String): List<String> {
+        val clean = relativeFolder.trim('/')
+        val music = Environment.DIRECTORY_MUSIC ?: "Music"
+        return ALL_FOLDERS.map { folder ->
+            if (clean.isEmpty()) "$music/$folder" else "$music/$folder/$clean"
+        }
+    }
+
     fun existing(context: Context, name: String, relativeFolder: String = ""): Uri? =
         when (AppSettings.downloadSaveMode.value) {
             DownloadSaveMode.PRIVATE ->
@@ -294,41 +318,47 @@ object DownloadStore {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     mediaStoreEntry(context, name, relativeFolder)
                 } else {
-                    legacyFile(name, relativeFolder).takeIf { it.exists() }?.let(Uri::fromFile)
+                    ALL_FOLDERS.firstNotNullOfOrNull { folder ->
+                        legacyFile(name, relativeFolder, folder)
+                            .takeIf { it.exists() }?.let(Uri::fromFile)
+                    }
                 }
             }
         }
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun mediaStoreEntry(context: Context, name: String, relativeFolder: String): Uri? = runCatching {
-        val exact = mediaStoreRelativePath(relativeFolder)
-        val selection: String
-        val args: Array<String>
-        if (relativeFolder.trim('/').isEmpty()) {
-            val legacyRel = "${Environment.DIRECTORY_MUSIC ?: "Music"}/BitChord"
-            selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND (" +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?)"
-            args = arrayOf(name, exact, "$exact/", legacyRel, "$legacyRel/")
-        } else {
-            selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND (" +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?)"
-            args = arrayOf(name, exact, "$exact/")
-        }
+        // The current folder and the legacy ones alike, root and subfolders
+        // both: a copy saved by an older version is still the user's copy.
+        val paths = mediaStoreRelativePaths(relativeFolder)
+            .flatMap { listOf(it, "$it/") }
+        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND (" +
+            paths.joinToString(" OR ") { "${MediaStore.MediaColumns.RELATIVE_PATH} = ?" } + ")"
+        val args = arrayOf(name, *paths.toTypedArray())
         context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-            arrayOf(MediaStore.MediaColumns._ID),
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.RELATIVE_PATH),
             selection,
             args,
             null,
         )?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI.buildUpon()
-                .appendPath(cursor.getLong(0).toString())
-                .build()
+            // Same name in the current and a legacy folder: prefer the
+            // current one, so the answer does not depend on row order.
+            var bestId: Long? = null
+            var bestRank = Int.MAX_VALUE
+            while (cursor.moveToNext()) {
+                val rank = paths.indexOf(cursor.getString(1)?.trimEnd('/'))
+                    .takeIf { it >= 0 } ?: continue
+                if (rank < bestRank) {
+                    bestRank = rank
+                    bestId = cursor.getLong(0)
+                }
+            }
+            bestId?.let { id ->
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI.buildUpon()
+                    .appendPath(id.toString())
+                    .build()
+            }
         }
     }.onFailure { Log.w(TAG, "media store lookup failed for $name: ${it.message}") }.getOrNull()
 
@@ -688,7 +718,7 @@ object DownloadStore {
             val rawTree = AppSettings.downloadFolderUri.value
             if (rawTree.isNullOrBlank() || !hasPersistedSafGrant(context, rawTree)) {
                 AppSettings.setDownloadSaveMode(DownloadSaveMode.MUSIC)
-                error("Picked download folder permission was lost — switched back to Music/ReChord. Tap retry to download.")
+                error("Picked download folder permission was lost — switched back to Music/RedRex. Tap retry to download.")
             }
             if (!hasWritableSafPermission(context, rawTree)) {
                 error("Picked download folder is temporarily unavailable (check SD card or folder access) — tap retry when ready.")
@@ -756,13 +786,13 @@ object DownloadStore {
     }
 
     @Suppress("DEPRECATION")
-    private fun legacyRoot(): File = File(
+    private fun legacyRoot(folder: String = FOLDER): File = File(
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-        FOLDER,
+        folder,
     )
 
-    private fun legacyFile(name: String, relativeFolder: String = ""): File {
-        val base = legacyRoot()
+    private fun legacyFile(name: String, relativeFolder: String = "", folder: String = FOLDER): File {
+        val base = legacyRoot(folder)
         val clean = relativeFolder.trim('/')
         return if (clean.isEmpty()) File(base, name) else File(File(base, clean), name)
     }
