@@ -1,4 +1,4 @@
-name: ReChord Signed Android Release
+name: RedRex Signed Android Release
 
 on:
   push:
@@ -85,7 +85,7 @@ jobs:
           code="$(sed -nE 's/.*bitchordVersionCode.*= *([0-9]+).*/\1/p' build.gradle.kts | head -n 1)"
           hotfix="$(sed -nE 's/.*bitchordReleaseHotfix.*= *([0-9]+).*/\1/p' build.gradle.kts | head -n 1)"
           [[ "$code" =~ ^[1-9][0-9]*$ ]]
-          title="ReChord $version"
+          title="RedRex $version"
           tag="v$version"
           if [ -n "$hotfix" ]; then
             [[ "$hotfix" =~ ^[1-9][0-9]*$ ]]
@@ -185,7 +185,7 @@ jobs:
               *x86*) suffix="_x86" ;;
               *) suffix="" ;;
             esac
-            target="release-assets/ReChord-$RECHORD_TAG$suffix.apk"
+            target="release-assets/RedRex-$RECHORD_TAG$suffix.apk"
             if [ -e "$target" ]; then echo "::error::Duplicate APK asset: $target"; exit 1; fi
             cp "$apk" "$target"
             echo "Verified: $target"
@@ -202,7 +202,7 @@ jobs:
           grep -q "package: name='com.music.rechord.tv' " <<< "$tv_info"
           grep -Fq "versionCode='$RECHORD_VERSION_CODE'" <<< "$tv_info"
           grep -Fq "versionName='$RECHORD_VERSION'" <<< "$tv_info"
-          tv_target="release-assets/ReChordTV-$RECHORD_TAG.apk"
+          tv_target="release-assets/RedRexTV-$RECHORD_TAG.apk"
           if [ -e "$tv_target" ]; then echo "::error::Duplicate TV APK asset: $tv_target"; exit 1; fi
           cp "$tv_apk" "$tv_target"
           echo "Verified: $tv_target"
@@ -211,7 +211,7 @@ jobs:
       - name: Upload signed APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ReChord-${{ env.RECHORD_TAG }}-signed
+          name: RedRex-${{ env.RECHORD_TAG }}-signed
           path: release-assets/*
           if-no-files-found: error
           compression-level: 0
@@ -232,7 +232,7 @@ jobs:
           trap 'rm -f "$release_notes"' EXIT
           cat "$notes" > "$release_notes"
           if ! grep -Fq "Which APK" "$release_notes"; then
-            printf '\n## Which APK should I download?\n\nRequires **Android 8.0 or newer**:\n- **Modern Android phones & tablets:** `ReChord-%s_arm64-v8a.apk`\n- **Older 32-bit Android phones:** `ReChord-%s_armeabi-v7a.apk`\n- **Not sure:** `ReChord-%s.apk` (Universal)\n- **Android TV / Google TV:** `ReChordTV-%s.apk`\n' \
+            printf '\n## Which APK should I download?\n\nRequires **Android 8.0 or newer**:\n- **Modern Android phones & tablets:** `RedRex-%s_arm64-v8a.apk`\n- **Older 32-bit Android phones:** `RedRex-%s_armeabi-v7a.apk`\n- **Not sure:** `RedRex-%s.apk` (Universal)\n- **Android TV / Google TV:** `RedRexTV-%s.apk`\n' \
               "$RECHORD_TAG" "$RECHORD_TAG" "$RECHORD_TAG" "$RECHORD_TAG" >> "$release_notes"
           fi
           if ! grep -Fq "GNU GPL-3.0" "$release_notes"; then
