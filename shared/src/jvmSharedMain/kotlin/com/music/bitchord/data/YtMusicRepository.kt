@@ -428,15 +428,36 @@ object YtMusicRepository {
      * search responsive; the UI asks [searchContinuation] for later pages as
      * the listener reaches the end of the list.
      */
-    suspend fun searchPage(query: String, filter: SearchFilter, anonymous: Boolean = true): Result<SearchPage> =
-        call("search:${filter.name}") {
+    suspend fun searchPage(query: String, filter: SearchFilter, anonymous: Boolean = true): Result<SearchPage> {
+        suspend fun attempt(anon: Boolean): Result<SearchPage> = call("search:${filter.name}") {
             InnertubeParser.parseSearchPage(
-                Innertube.search(query, filter.params, anonymous),
+                Innertube.search(query, filter.params, anon),
                 includeVideos = filter == SearchFilter.VIDEOS,
             ).let { page ->
                 SearchPage(page.rows.distinctBy { it.identityKey() }.filterAiResults(), page.continuation)
             }
         }
+        val first = attempt(anonymous)
+        if (first.isSuccess) return first
+        // A rejected session must not dead-end search ("YouTube Music
+        // rechazó la solicitud. Intenta iniciar sesión de nuevo" for a
+        // plain title search): retry without the session, then through
+        // plain YouTube, before giving up. No Google sign-in is needed
+        // to search.
+        if (!anonymous) {
+            val guest = attempt(anonymous = true)
+            if (guest.isSuccess) return guest
+        }
+        if (filter == SearchFilter.ALL || filter == SearchFilter.SONGS || filter == SearchFilter.VIDEOS) {
+            val web = searchWebVideos(query)
+            if (web.isSuccess) {
+                return web.map { songs ->
+                    SearchPage(songs.map { SearchResult.Track(it) }, continuation = null)
+                }
+            }
+        }
+        return first
+    }
 
     /** Fetches the next page of a search only when the result list needs it. */
     suspend fun searchContinuation(token: String, filter: SearchFilter): Result<SearchPage> = call("search:continuation") {
