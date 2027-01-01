@@ -149,6 +149,31 @@ object MusicVideoEngine {
             if (value) refresh()
         }
 
+    /**
+     * Whether the app itself is on screen. Browsing the library with a
+     * video playing keeps the picture loaded and in sync, so returning to
+     * the player shows it at once instead of reloading it from the network
+     * over a white loading frame; leaving the app without PiP still lets
+     * it go after the grace period, as before.
+     */
+    @Volatile
+    var appInForeground: Boolean = true
+        set(value) {
+            field = value
+            if (!value) scheduleGraceUnload()
+        }
+
+    private fun keepLoadedWithoutSurface(): Boolean =
+        keepPictureInBackground || (appInForeground && controller?.isPlaying == true)
+
+    private fun scheduleGraceUnload() {
+        releaseJob?.cancel()
+        releaseJob = scope.launch {
+            delay(RELEASE_GRACE_MS)
+            if (surfaces.isEmpty() && !keepLoadedWithoutSurface()) unload()
+        }
+    }
+
     private var appContext: Context? = null
     private var controller: Player? = null
     private var player: ExoPlayer? = null
@@ -361,7 +386,7 @@ object MusicVideoEngine {
             }
             // Above 1080p YouTube serves VP9 and AV1, which not every phone
             // decodes: one more try on the H.264 ladder before giving up.
-            if (loadedCap > AUTO_HEIGHT && stepDown.add(id)) {
+            if (loadedCap > 1080 && stepDown.add(id)) {
                 load(id)
                 return
             }
@@ -412,10 +437,7 @@ object MusicVideoEngine {
                 repaint()
             } else {
                 exo.clearVideoTextureView(view)
-                releaseJob = scope.launch {
-                    delay(RELEASE_GRACE_MS)
-                    if (surfaces.isEmpty() && !keepPictureInBackground) unload()
-                }
+                scheduleGraceUnload()
             }
         }
     }
@@ -637,11 +659,12 @@ object MusicVideoEngine {
     }
 
     private fun refresh() {
-        val song = if (surfaces.isEmpty() && !keepPictureInBackground) null else wanted()
+        val wantedSong = wanted()
+        val song = if (surfaces.isEmpty() && !keepLoadedWithoutSurface()) null else wantedSong
         if (song == null) {
             // The picture is kept through the grace period after its last
             // surface goes; a track change to one with none drops it now.
-            if (surfaces.isNotEmpty() || wanted()?.videoId != loadedId) unload()
+            if (surfaces.isNotEmpty() || wantedSong?.videoId != loadedId) unload()
             return
         }
         if (song.videoId == loadedId) {
@@ -671,8 +694,8 @@ object MusicVideoEngine {
     private fun capFor(videoId: String): Int {
         val metered = AppSettings.meteredConnection.value == true
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
-        val held = _quality.value.held ?: return auto
-        return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
+        if (videoId in stepDown) return 1080
+        return _quality.value.held ?: auto
     }
 
     /** Ensures a mounted surface loads [videoId] after cold-start restore or delayed controller attach. */
@@ -811,7 +834,7 @@ object MusicVideoEngine {
             }
             if (loadedId != videoId) return@launch
             // A catalogue track's "video" is its cover held still; nothing to show.
-            if (stream == null || (activeCompanion() == null && stream.aspect < MIN_VIDEO_ASPECT)) {
+            if (stream == null || (activeCompanion() == null && stream.profileId != VideoDownloads.LOCAL_PROFILE && stream.aspect < MIN_VIDEO_ASPECT)) {
                 TrackLog.w(
                     TAG,
                     if (stream == null) "video: no picture from any source"
@@ -981,7 +1004,8 @@ object MusicVideoEngine {
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    private const val AUTO_HEIGHT = 720
+    /** Online, the best picture available; a held quality choice still wins. */
+    private const val AUTO_HEIGHT = 2160
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
 

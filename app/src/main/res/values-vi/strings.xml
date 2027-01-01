@@ -2259,4 +2259,13 @@
     <string name="welcome_lite_subtitle">Smooth on any device, and it turns on by itself when needed.</string>
     <string name="redrex_appearance">RedRex appearance</string>
     <string name="redrex_appearance_subtitle">T-rex designs and effects. Off returns the classic player look; audio, import and quality settings stay.</string>
+    <string name="download_with_video_question">Download only the audio, or the audio with its video for offline playback?</string>
+    <string name="download_audio_only">Audio only</string>
+    <string name="download_audio_and_video">Audio + video</string>
+    <string name="download_video_quality_question">Choose the video quality to download:</string>
+    <string name="download_video_best">Best available</string>
+    <string name="download_video_1080">1080p Full HD</string>
+    <string name="download_video_720">720p HD</string>
+    <string name="download_video_480">480p</string>
+    <string name="download_video_360">360p (uses less space)</string>
 </resources>

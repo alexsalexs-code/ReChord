@@ -67,8 +67,11 @@ object VideoDownloads {
         return InnerTubeXResolver.VideoStream(
             videoId = videoId,
             url = android.net.Uri.fromFile(file).toString(),
-            width = width,
-            height = height,
+            // A retriever that cannot read the size must not make the
+            // downloaded picture look like a still cover and get it
+            // rejected offline: it was a real video when it was saved.
+            width = if (width > 0 && height > 0) width else 1280,
+            height = if (width > 0 && height > 0) height else 720,
             mimeType = "video/mp4",
             headers = emptyMap(),
             heights = listOf(height).filter { it > 0 },
@@ -77,7 +80,7 @@ object VideoDownloads {
     }
 
     /** Queue the picture for each song being downloaded; failures stay silent. */
-    fun enqueue(context: Context, songs: List<Song>) {
+    fun enqueue(context: Context, songs: List<Song>, maxHeight: Int = MAX_HEIGHT) {
         val app = context.applicationContext
         for (song in songs) {
             val id = song.videoId
@@ -85,7 +88,7 @@ object VideoDownloads {
             synchronized(inFlight) { if (!inFlight.add(id)) continue }
             scope.launch {
                 try {
-                    download(app, id)
+                    download(app, id, maxHeight)
                 } catch (e: Exception) {
                     TrackLog.w(TAG, "video download failed: ${e.message}", about = id)
                 } finally {
@@ -95,17 +98,17 @@ object VideoDownloads {
         }
     }
 
-    private suspend fun download(context: Context, videoId: String) {
+    private suspend fun download(context: Context, videoId: String, maxHeight: Int) {
         val stream = withContext(Dispatchers.IO) {
             runCatching {
                 InnerTubeXResolver.extractVideo(
                     videoId = videoId,
-                    maxHeight = MAX_HEIGHT,
+                    maxHeight = maxHeight,
                     skipClients = emptySet(),
                     ageRestricted = false,
                     allowHls = false,
                 )
-            }.getOrNull() ?: StreamResolver.extractVideoFallback(videoId, MAX_HEIGHT)
+            }.getOrNull() ?: StreamResolver.extractVideoFallback(videoId, maxHeight)
         } ?: return
         if (stream.aspect < MIN_ASPECT) return
         if (InnerTubeXResolver.isHlsStream(stream.url, stream.mimeType)) return

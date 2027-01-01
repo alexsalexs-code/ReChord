@@ -336,11 +336,11 @@ object Downloads {
      *   one of many. Carried no further than [DownloadSession], which is the
      *   only thing that has to say *why* forty tracks are in the queue.
      */
-    fun enqueueBatch(context: Context, songs: List<Song>, from: DownloadTarget?) {
+    fun enqueueBatch(context: Context, songs: List<Song>, from: DownloadTarget?, videoHeight: Int = 720) {
         if (songs.isEmpty()) return
         val app = context.applicationContext
         val origin = from?.toOrigin()
-        VideoDownloads.enqueue(app, songs)
+        if (videoHeight > 0) VideoDownloads.enqueue(app, songs, videoHeight)
         enqueueScope.launch { enqueueBatchNow(app, songs, from?.title, origin) }
         if (from != null) markRequested(from.id, songs.map { it.videoId })
     }
@@ -358,9 +358,10 @@ object Downloads {
         song: Song,
         from: String?,
         origin: DownloadOrigin?,
+        videoHeight: Int = 720,
     ) {
         val app = context.applicationContext
-        VideoDownloads.enqueue(app, listOf(song))
+        if (videoHeight > 0) VideoDownloads.enqueue(app, listOf(song), videoHeight)
         enqueueScope.launch { enqueueNow(app, song, from, origin) }
     }
 
