@@ -76,7 +76,9 @@ class PlaylistLinkImporterTest {
               "nb_tracks": 2,
               "tracks": {
                 "data": [
-                  {"title": "Song A", "duration": 215, "artist": {"name": "Artist A"}},
+                  {"id": 111, "title": "Song A", "duration": 215, "isrc": "USABC1234567",
+                   "artist": {"name": "Artist A"},
+                   "album": {"title": "Album A", "cover_xl": "https://cdn.deezer.com/a.jpg"}},
                   {"title": "Song B", "duration": 180, "artist": {"name": "Artist B"}}
                 ],
                 "next": "https://api.deezer.com/playlist/1/tracks?index=2"
@@ -89,6 +91,10 @@ class PlaylistLinkImporterTest {
         assertEquals(2, parsed.tracks.size)
         assertEquals(215_000L, parsed.tracks[0].durationMs)
         assertEquals("Artist A", parsed.tracks[0].artist)
+        assertEquals("111", parsed.tracks[0].sourceTrackId)
+        assertEquals("Album A", parsed.tracks[0].album)
+        assertEquals("https://cdn.deezer.com/a.jpg", parsed.tracks[0].imageUrl)
+        assertEquals("USABC1234567", parsed.tracks[0].isrc)
         assertEquals("https://api.deezer.com/playlist/1/tracks?index=2", parsed.nextUrl)
 
         val privateBody = """{"error":{"type":"DataException","message":"no data","code":800}}"""

@@ -590,6 +590,14 @@ internal fun ArtworkPickerDialog(
                                     onClick = { selectedSource = ArtworkSource.YOUTUBE_MUSIC },
                                 )
                             }
+                            item("musicbrainz") {
+                                ArtworkSourcePill(
+                                    label = stringResource(R.string.artwork_source_musicbrainz),
+                                    selected = selectedSource == ArtworkSource.MUSICBRAINZ,
+                                    useGlass = useGlass,
+                                    onClick = { selectedSource = ArtworkSource.MUSICBRAINZ },
+                                )
+                            }
                         }
 
                         Spacer(Modifier.height(10.dp))
@@ -813,10 +821,12 @@ private fun sourceLabel(source: ArtworkSource): String = when (source) {
     ArtworkSource.ITUNES -> stringResource(R.string.artwork_source_itunes)
     ArtworkSource.DEEZER -> stringResource(R.string.artwork_source_deezer)
     ArtworkSource.YOUTUBE_MUSIC -> stringResource(R.string.artwork_source_ytm)
+    ArtworkSource.MUSICBRAINZ -> stringResource(R.string.artwork_source_musicbrainz)
 }
 
 private fun sourceBadge(source: ArtworkSource): String = when (source) {
     ArtworkSource.ITUNES -> "iTunes"
     ArtworkSource.DEEZER -> "Deezer"
     ArtworkSource.YOUTUBE_MUSIC -> "YTM"
+    ArtworkSource.MUSICBRAINZ -> "MusicBrainz"
 }

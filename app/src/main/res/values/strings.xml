@@ -1908,6 +1908,7 @@
     <string name="artwork_source_itunes">iTunes</string>
     <string name="artwork_source_deezer">Deezer</string>
     <string name="artwork_source_ytm">YouTube Music</string>
+    <string name="artwork_source_musicbrainz" translatable="false">MusicBrainz</string>
     <string name="artwork_updating_progress">Updating %1$d / %2$d tracks…</string>
     <string name="artwork_updated">Artwork updated</string>
     <string name="artwork_updated_app_only">Artwork saved in RedRex</string>

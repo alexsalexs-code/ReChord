@@ -281,6 +281,7 @@ object PlaylistLinkImporter {
             language = language,
             progress = progress,
             knownSongsFor = knownSongsFor,
+            localSongs = localSongs,
         )
     }
 
@@ -557,10 +558,20 @@ object PlaylistLinkImporter {
         val title = item.text("title")?.takeIf(String::isNotBlank) ?: return null
         val artist = (item["artist"] as? JsonObject)?.text("name").orEmpty()
         val durationSec = (item["duration"] as? JsonPrimitive)?.longOrNull
+        val album = item["album"] as? JsonObject
         return SpotifyImportTrack(
             title = title.trim(),
             artist = artist.trim(),
             durationMs = durationSec?.takeIf { it > 0 }?.times(1000L),
+            // Deezer states all of these; keeping them is what lets the
+            // matcher identify the exact recording and show its real cover
+            // instead of guessing from title and artist alone.
+            sourceTrackId = (item["id"] as? JsonPrimitive)?.contentOrNull
+                ?.takeIf { it.isNotBlank() },
+            album = album?.text("title"),
+            imageUrl = album?.text("cover_xl") ?: album?.text("cover_big")
+                ?: album?.text("cover_medium"),
+            isrc = item.text("isrc"),
         )
     }
 
@@ -582,7 +593,15 @@ object PlaylistLinkImporter {
                 val title = item.text("title")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
                 val artists = (item["subtitleLinks"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
                     .mapNotNull { it.text("title") }
-                SpotifyImportTrack(title, item.text("artistName") ?: artists.joinToString(", "), item.text("duration")?.toLongOrNull())
+                SpotifyImportTrack(
+                    title = title,
+                    artist = item.text("artistName") ?: artists.joinToString(", "),
+                    durationMs = item.text("duration")?.toLongOrNull(),
+                    sourceTrackId = item.text("id") ?: item.text("adamId"),
+                    album = item.text("albumName") ?: item.text("collectionName"),
+                    imageUrl = item.text("artworkUrl") ?: item.text("imageUrl"),
+                    isrc = item.text("isrc"),
+                )
             }
         check(tracks.isNotEmpty()) { "No readable tracks in this Apple Music playlist." }
         return Triple(header?.text("title") ?: "Apple Music", tracks,

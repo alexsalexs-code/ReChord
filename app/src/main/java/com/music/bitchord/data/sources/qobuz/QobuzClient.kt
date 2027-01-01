@@ -451,6 +451,10 @@ class QobuzClient(
                             artist = artist.trim(),
                             durationMs = durationSec?.takeIf { it > 0 }?.times(1000L),
                             directFallbackSong = fallbackSong,
+                            sourceTrackId = trackId,
+                            album = albumTitle,
+                            imageUrl = albumImage ?: coverUrl,
+                            isrc = (item["isrc"] as? JsonPrimitive)?.contentOrNull,
                         ),
                     )
                 }

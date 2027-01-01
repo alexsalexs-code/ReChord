@@ -124,6 +124,7 @@ import com.music.bitchord.data.SecureDnsMode
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import com.music.bitchord.ui.components.IosSwitch
+import com.music.bitchord.ui.components.labelRes
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.music.bitchord.data.model.HomeSections
@@ -1057,18 +1058,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
                     VisualizerStyle.entries.forEach { style ->
                         SettingsRow(
                             icon = SfIcons.GraphicEq,
-                            title = stringResource(
-                                when (style) {
-                                    VisualizerStyle.OFF -> R.string.visualizer_off
-                                    VisualizerStyle.BARS -> R.string.visualizer_bars
-                                    VisualizerStyle.MIRROR_BARS -> R.string.visualizer_mirror_bars
-                                    VisualizerStyle.LED -> R.string.visualizer_led
-                                    VisualizerStyle.CURVE -> R.string.visualizer_curve
-                                    VisualizerStyle.RTA -> R.string.visualizer_rta
-                                    VisualizerStyle.SPECTROGRAM -> R.string.visualizer_spectrogram
-                                    VisualizerStyle.OSCILLOSCOPE -> R.string.visualizer_oscilloscope
-                                },
-                            ),
+                            title = stringResource(style.labelRes()),
                             trailing = {
                                 Text(
                                     text = if (style == visualizerStyle) "●" else "○",

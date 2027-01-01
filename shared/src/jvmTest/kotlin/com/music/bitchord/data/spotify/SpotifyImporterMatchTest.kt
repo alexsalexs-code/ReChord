@@ -110,6 +110,61 @@ class SpotifyImporterMatchTest {
     }
 
     @Test
+    fun `one failed search does not abort the cascade`() = runBlocking {
+        val track = SpotifyTrack(
+            id = "sp6",
+            title = "El Perdedor",
+            artist = "Enrique Iglesias, Marco Antonio Solís",
+            album = null,
+            durationMs = 261_000,
+            imageUrl = null,
+        )
+        val expected = testSong("yt6", "El Perdedor", "Enrique Iglesias", "4:21")
+        var calls = 0
+        val result = SpotifyImporter.matchTrackWith(track) { _, filter ->
+            calls++
+            if (calls == 1) {
+                Result.failure(IOException("rate limited"))
+            } else if (filter == SearchFilter.VIDEOS) {
+                Result.success(listOf(SearchResult.Track(expected)))
+            } else {
+                Result.success(emptyList())
+            }
+        }
+        assertEquals(expected, result)
+    }
+
+    @Test
+    fun `close official row rescues runtime drift strict matching refuses`() = runBlocking {
+        val track = SpotifyTrack(
+            id = "sp7",
+            title = "Como Mirarte",
+            artist = "Sebastian Yatra",
+            album = "Mantra",
+            durationMs = 200_000,
+            imageUrl = null,
+        )
+        // Label credit and 45s of intro: strict matching refuses the
+        // disagreeing credit, the album corroborates the rescue.
+        val expected = Song(
+            videoId = "yt7",
+            title = "Como Mirarte",
+            artist = "Universal Music Latin",
+            thumbnailUrl = null,
+            durationText = "4:05",
+            albumName = "Mantra",
+        )
+        val result = SpotifyImporter.matchTrackWith(track) { _, filter ->
+            if (filter == SearchFilter.SONGS) {
+                Result.success(listOf(SearchResult.Track(expected)))
+            } else {
+                Result.success(emptyList())
+            }
+        }
+        assertEquals(expected, result)
+    }
+
+    @Test
     fun `network failure propagates instead of returning null`() = runBlocking {
         val track = SpotifyTrack(
             id = "sp5",
