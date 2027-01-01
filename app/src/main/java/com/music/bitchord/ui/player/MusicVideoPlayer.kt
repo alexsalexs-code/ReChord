@@ -98,15 +98,15 @@ object MusicVideoEngine {
     private const val TAG = "MusicVideo"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    private const val SEEK_DRIFT_MS = 280L
+    private const val SEEK_DRIFT_MS = 450L
     private const val IGNORE_DRIFT_MS = 25L
     private const val SYNC_EVERY_MS = 180L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 900L
+    private const val SEEK_COOLDOWN_MS = 2_000L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
-    private const val RELEASE_GRACE_MS = 4_000L
+    private const val RELEASE_GRACE_MS = 30_000L
 
     /** Bounded ranges, for the same reason as the audio — see [ChunkedDataSource]. */
     private const val CHUNK_BYTES = 1L * 1024 * 1024
