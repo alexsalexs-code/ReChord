@@ -2324,4 +2324,7 @@
     <string name="welcome_lite_subtitle">Fluido en cualquier dispositivo, y se activa solo cuando hace falta.</string>
     <string name="redrex_appearance">Apariencia RedRex</string>
     <string name="redrex_appearance_subtitle">Diseños y efectos T-rex. Al apagarlo vuelve la apariencia clásica; audio, importación y calidad no cambian.</string>
+    <string name="download_with_video_question">¿Descargar solo el audio, o el audio con su video para verlo sin internet?</string>
+    <string name="download_audio_only">Solo audio</string>
+    <string name="download_audio_and_video">Audio + video</string>
 </resources>

@@ -8,7 +8,11 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -607,6 +611,10 @@ internal fun rememberDownloadStarter(
 ): (List<Song>, DownloadTarget?) -> Unit {
     var downloadPending by remember { mutableStateOf<List<Song>>(emptyList()) }
     var downloadPendingFrom by remember { mutableStateOf<DownloadTarget?>(null) }
+    var downloadPendingWithVideo by remember { mutableStateOf(true) }
+    // The audio / audio+video choice waiting for the listener, for a single
+    // song and for a whole playlist alike.
+    val choice = remember { mutableStateOf<Triple<List<Song>, List<Song>, DownloadTarget?>?>(null) }
     val notifyPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { /* Refusing costs the progress notification, not the download. */ }
@@ -615,17 +623,96 @@ internal fun rememberDownloadStarter(
     ) { granted ->
         val songs = downloadPending
         val from = downloadPendingFrom
+        val withVideo = downloadPendingWithVideo
         downloadPending = emptyList()
         downloadPendingFrom = null
         when {
             songs.isEmpty() -> Unit
-            granted -> Downloads.enqueueBatch(context, songs, from)
+            granted -> Downloads.enqueueBatch(context, songs, from, withVideo)
             else -> Toast
                 .makeText(context, context.getString(R.string.storage_required_save), Toast.LENGTH_SHORT)
                 .show()
         }
     }
     val onAddonLeftOutState by rememberUpdatedState(onAddonLeftOut)
+
+    fun proceed(requested: List<Song>, songs: List<Song>, from: DownloadTarget?, withVideo: Boolean) {
+        val needsStorage = AppSettings.downloadSaveMode.value == DownloadSaveMode.MUSIC &&
+            DownloadStore.needsLegacyPermission() &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) != PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (needsStorage) {
+            downloadPending = songs
+            downloadPendingFrom = from
+            downloadPendingWithVideo = withVideo
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            Downloads.enqueueBatch(context, songs, from, withVideo)
+        }
+        if (!songs.all { Downloads.servableFromCache(it.videoId) }) {
+            SourceRegistry.addonsLeftOutOfDownloads()
+                .firstOrNull { (config, why) -> explainedDownloadExclusions.add("${config.id}:$why") }
+                ?.let { (config, why) -> onAddonLeftOutState(config.displayName to why) }
+        }
+        if (from != null) {
+            Downloads.rememberCollection(from, requested)
+            if (!from.thumbnailUrl.isNullOrBlank()) {
+                scope.launch(Dispatchers.IO) {
+                    MediaTagger.cacheArtwork(context.applicationContext, from.thumbnailUrl)
+                        ?.let { Downloads.rememberCollectionArtwork(from.id, it) }
+                }
+            }
+        }
+        if (requested.size > 1) {
+            val message = if (songs.isEmpty()) {
+                context.getString(R.string.already_downloaded)
+            } else {
+                context.resources.getQuantityString(
+                    R.plurals.downloading_song_count,
+                    songs.size,
+                    songs.size,
+                )
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    choice.value?.let { (requested, songs, from) ->
+        AlertDialog(
+            onDismissRequest = { choice.value = null },
+            title = { Text(stringResource(R.string.download)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.download_with_video_question))
+                    TextButton(onClick = {
+                        choice.value = null
+                        proceed(requested, songs, from, withVideo = false)
+                    }) { Text(stringResource(R.string.download_audio_only)) }
+                    TextButton(onClick = {
+                        choice.value = null
+                        proceed(requested, songs, from, withVideo = true)
+                    }) { Text(stringResource(R.string.download_audio_and_video)) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { choice.value = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     return remember(context, scope) {
         { requested, from ->
             val songs = DownloadPathTemplate.prepareForDownload(
@@ -635,63 +722,23 @@ internal fun rememberDownloadStarter(
             )
             val blocked = songs.isNotEmpty() && !AppSettings.downloadsAllowedNow &&
                 songs.none { Downloads.servableFromCache(it.videoId) }
-            if (songs.isNotEmpty() && !blocked) {
-                val needsStorage = AppSettings.downloadSaveMode.value == DownloadSaveMode.MUSIC &&
-                    DownloadStore.needsLegacyPermission() &&
-                    ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                    ) != PackageManager.PERMISSION_GRANTED
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.POST_NOTIFICATIONS,
-                    ) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-
-                if (needsStorage) {
-                    downloadPending = songs
-                    downloadPendingFrom = from
-                    storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                } else {
-                    Downloads.enqueueBatch(context, songs, from)
-                }
-                if (!songs.all { Downloads.servableFromCache(it.videoId) }) {
-                    SourceRegistry.addonsLeftOutOfDownloads()
-                        .firstOrNull { (config, why) -> explainedDownloadExclusions.add("${config.id}:$why") }
-                        ?.let { (config, why) -> onAddonLeftOutState(config.displayName to why) }
-                }
-            }
-            if (from != null && !blocked) {
-                Downloads.rememberCollection(from, requested)
-                if (!from.thumbnailUrl.isNullOrBlank()) {
-                    scope.launch(Dispatchers.IO) {
-                        MediaTagger.cacheArtwork(context.applicationContext, from.thumbnailUrl)
-                            ?.let { Downloads.rememberCollectionArtwork(from.id, it) }
-                    }
-                }
-            }
             when {
                 blocked -> Toast.makeText(
                     context,
                     context.getString(R.string.wifi_only_download_refusal),
                     Toast.LENGTH_LONG,
                 ).show()
-                requested.size > 1 -> {
-                    val message = if (songs.isEmpty()) {
-                        context.getString(R.string.already_downloaded)
-                    } else {
-                        context.resources.getQuantityString(
-                            R.plurals.downloading_song_count,
-                            songs.size,
-                            songs.size,
-                        )
+                songs.isEmpty() -> {
+                    if (from != null) Downloads.rememberCollection(from, requested)
+                    if (requested.size > 1) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.already_downloaded),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     }
-                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 }
+                else -> choice.value = Triple(requested, songs, from)
             }
         }
     }

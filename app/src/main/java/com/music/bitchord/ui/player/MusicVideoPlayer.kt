@@ -386,7 +386,7 @@ object MusicVideoEngine {
             }
             // Above 1080p YouTube serves VP9 and AV1, which not every phone
             // decodes: one more try on the H.264 ladder before giving up.
-            if (loadedCap > AUTO_HEIGHT && stepDown.add(id)) {
+            if (loadedCap > 1080 && stepDown.add(id)) {
                 load(id)
                 return
             }
@@ -694,8 +694,8 @@ object MusicVideoEngine {
     private fun capFor(videoId: String): Int {
         val metered = AppSettings.meteredConnection.value == true
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
-        val held = _quality.value.held ?: return auto
-        return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
+        if (videoId in stepDown) return 1080
+        return _quality.value.held ?: auto
     }
 
     /** Ensures a mounted surface loads [videoId] after cold-start restore or delayed controller attach. */
@@ -834,7 +834,7 @@ object MusicVideoEngine {
             }
             if (loadedId != videoId) return@launch
             // A catalogue track's "video" is its cover held still; nothing to show.
-            if (stream == null || (activeCompanion() == null && stream.aspect < MIN_VIDEO_ASPECT)) {
+            if (stream == null || (activeCompanion() == null && stream.profileId != VideoDownloads.LOCAL_PROFILE && stream.aspect < MIN_VIDEO_ASPECT)) {
                 TrackLog.w(
                     TAG,
                     if (stream == null) "video: no picture from any source"
@@ -1004,7 +1004,8 @@ object MusicVideoEngine {
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    private const val AUTO_HEIGHT = 720
+    /** Online, the best picture available; a held quality choice still wins. */
+    private const val AUTO_HEIGHT = 2160
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
 

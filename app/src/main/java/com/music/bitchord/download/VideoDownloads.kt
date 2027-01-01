@@ -67,8 +67,11 @@ object VideoDownloads {
         return InnerTubeXResolver.VideoStream(
             videoId = videoId,
             url = android.net.Uri.fromFile(file).toString(),
-            width = width,
-            height = height,
+            // A retriever that cannot read the size must not make the
+            // downloaded picture look like a still cover and get it
+            // rejected offline: it was a real video when it was saved.
+            width = if (width > 0 && height > 0) width else 1280,
+            height = if (width > 0 && height > 0) height else 720,
             mimeType = "video/mp4",
             headers = emptyMap(),
             heights = listOf(height).filter { it > 0 },
