@@ -611,7 +611,8 @@ internal fun rememberDownloadStarter(
 ): (List<Song>, DownloadTarget?) -> Unit {
     var downloadPending by remember { mutableStateOf<List<Song>>(emptyList()) }
     var downloadPendingFrom by remember { mutableStateOf<DownloadTarget?>(null) }
-    var downloadPendingWithVideo by remember { mutableStateOf(true) }
+    var downloadPendingVideoHeight by remember { mutableStateOf(720) }
+    var choosingVideoQuality by remember { mutableStateOf(false) }
     // The audio / audio+video choice waiting for the listener, for a single
     // song and for a whole playlist alike.
     val choice = remember { mutableStateOf<Triple<List<Song>, List<Song>, DownloadTarget?>?>(null) }
@@ -623,12 +624,12 @@ internal fun rememberDownloadStarter(
     ) { granted ->
         val songs = downloadPending
         val from = downloadPendingFrom
-        val withVideo = downloadPendingWithVideo
+        val videoHeight = downloadPendingVideoHeight
         downloadPending = emptyList()
         downloadPendingFrom = null
         when {
             songs.isEmpty() -> Unit
-            granted -> Downloads.enqueueBatch(context, songs, from, withVideo)
+            granted -> Downloads.enqueueBatch(context, songs, from, videoHeight)
             else -> Toast
                 .makeText(context, context.getString(R.string.storage_required_save), Toast.LENGTH_SHORT)
                 .show()
@@ -636,7 +637,7 @@ internal fun rememberDownloadStarter(
     }
     val onAddonLeftOutState by rememberUpdatedState(onAddonLeftOut)
 
-    fun proceed(requested: List<Song>, songs: List<Song>, from: DownloadTarget?, withVideo: Boolean) {
+    fun proceed(requested: List<Song>, songs: List<Song>, from: DownloadTarget?, videoHeight: Int) {
         val needsStorage = AppSettings.downloadSaveMode.value == DownloadSaveMode.MUSIC &&
             DownloadStore.needsLegacyPermission() &&
             ContextCompat.checkSelfPermission(
@@ -654,10 +655,10 @@ internal fun rememberDownloadStarter(
         if (needsStorage) {
             downloadPending = songs
             downloadPendingFrom = from
-            downloadPendingWithVideo = withVideo
+            downloadPendingVideoHeight = videoHeight
             storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
-            Downloads.enqueueBatch(context, songs, from, withVideo)
+            Downloads.enqueueBatch(context, songs, from, videoHeight)
         }
         if (!songs.all { Downloads.servableFromCache(it.videoId) }) {
             SourceRegistry.addonsLeftOutOfDownloads()
@@ -689,24 +690,40 @@ internal fun rememberDownloadStarter(
 
     choice.value?.let { (requested, songs, from) ->
         AlertDialog(
-            onDismissRequest = { choice.value = null },
+            onDismissRequest = { choice.value = null; choosingVideoQuality = false },
             title = { Text(stringResource(R.string.download)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.download_with_video_question))
-                    TextButton(onClick = {
-                        choice.value = null
-                        proceed(requested, songs, from, withVideo = false)
-                    }) { Text(stringResource(R.string.download_audio_only)) }
-                    TextButton(onClick = {
-                        choice.value = null
-                        proceed(requested, songs, from, withVideo = true)
-                    }) { Text(stringResource(R.string.download_audio_and_video)) }
+                    if (!choosingVideoQuality) {
+                        Text(stringResource(R.string.download_with_video_question))
+                        TextButton(onClick = {
+                            choice.value = null
+                            proceed(requested, songs, from, videoHeight = 0)
+                        }) { Text(stringResource(R.string.download_audio_only)) }
+                        TextButton(onClick = { choosingVideoQuality = true }) {
+                            Text(stringResource(R.string.download_audio_and_video))
+                        }
+                    } else {
+                        Text(stringResource(R.string.download_video_quality_question))
+                        for ((label, height) in listOf(
+                            R.string.download_video_best to 2160,
+                            R.string.download_video_1080 to 1080,
+                            R.string.download_video_720 to 720,
+                            R.string.download_video_480 to 480,
+                            R.string.download_video_360 to 360,
+                        )) {
+                            TextButton(onClick = {
+                                choice.value = null
+                                choosingVideoQuality = false
+                                proceed(requested, songs, from, videoHeight = height)
+                            }) { Text(stringResource(label)) }
+                        }
+                    }
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { choice.value = null }) {
+                TextButton(onClick = { choice.value = null; choosingVideoQuality = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

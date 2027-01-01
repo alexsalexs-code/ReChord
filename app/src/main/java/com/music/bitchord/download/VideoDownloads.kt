@@ -80,7 +80,7 @@ object VideoDownloads {
     }
 
     /** Queue the picture for each song being downloaded; failures stay silent. */
-    fun enqueue(context: Context, songs: List<Song>) {
+    fun enqueue(context: Context, songs: List<Song>, maxHeight: Int = MAX_HEIGHT) {
         val app = context.applicationContext
         for (song in songs) {
             val id = song.videoId
@@ -88,7 +88,7 @@ object VideoDownloads {
             synchronized(inFlight) { if (!inFlight.add(id)) continue }
             scope.launch {
                 try {
-                    download(app, id)
+                    download(app, id, maxHeight)
                 } catch (e: Exception) {
                     TrackLog.w(TAG, "video download failed: ${e.message}", about = id)
                 } finally {
@@ -98,17 +98,17 @@ object VideoDownloads {
         }
     }
 
-    private suspend fun download(context: Context, videoId: String) {
+    private suspend fun download(context: Context, videoId: String, maxHeight: Int) {
         val stream = withContext(Dispatchers.IO) {
             runCatching {
                 InnerTubeXResolver.extractVideo(
                     videoId = videoId,
-                    maxHeight = MAX_HEIGHT,
+                    maxHeight = maxHeight,
                     skipClients = emptySet(),
                     ageRestricted = false,
                     allowHls = false,
                 )
-            }.getOrNull() ?: StreamResolver.extractVideoFallback(videoId, MAX_HEIGHT)
+            }.getOrNull() ?: StreamResolver.extractVideoFallback(videoId, maxHeight)
         } ?: return
         if (stream.aspect < MIN_ASPECT) return
         if (InnerTubeXResolver.isHlsStream(stream.url, stream.mimeType)) return
