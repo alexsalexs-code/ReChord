@@ -82,6 +82,37 @@ class UpdateAssetSelectionTest {
     }
 
     @Test
+    fun `RedRex phone and TV assets stay isolated and 2_0_0 updates 1_33_0`() {
+        val redrexRelease = Json.parseToJsonElement(
+            """
+            {"assets":[
+              {"name":"RedRex-v2.0.0.apk","browser_download_url":"https://x/phone-univ","state":"uploaded","digest":"sha256:${"4".repeat(64)}","size":100},
+              {"name":"RedRex-v2.0.0_arm64-v8a.apk","browser_download_url":"https://x/phone-arm64","state":"uploaded","digest":"sha256:${"5".repeat(64)}","size":70},
+              {"name":"RedRexTV-v2.0.0.apk","browser_download_url":"https://x/tv-univ","state":"uploaded","digest":"sha256:${"6".repeat(64)}","size":95}
+            ]}
+            """.trimIndent(),
+        ).jsonObject
+
+        assertEquals(
+            "RedRex-v2.0.0_arm64-v8a.apk",
+            AppUpdateChecker.selectUpdateApk(redrexRelease, listOf("arm64-v8a", "armeabi-v7a"), "RedRex-")?.name,
+        )
+        assertEquals(
+            "RedRex-v2.0.0.apk",
+            AppUpdateChecker.selectUpdateApk(redrexRelease, listOf("x86_64"), "RedRex-")?.name,
+        )
+        assertEquals(
+            "RedRexTV-v2.0.0.apk",
+            AppUpdateChecker.selectUpdateApk(redrexRelease, listOf("arm64-v8a"), "RedRexTV-")?.name,
+        )
+        // The first signed RedRex line must be offered to the 1.33.0 Preview
+        // builds already installed; a 1.0.0 release never would be.
+        assertEquals(true, AppUpdateChecker.isNewer("2.0.0", "1.33.0"))
+        assertEquals(false, AppUpdateChecker.isNewer("1.0.0", "1.33.0"))
+        assertEquals(false, AppUpdateChecker.isNewer("2.0.0", "2.0.0"))
+    }
+
+    @Test
     fun `install intent uses ACTION_VIEW and adds NEW_TASK only for non-Activity contexts`() {
         val activitySpec = AppUpdateChecker.buildInstallIntentSpec(isActivityContext = true)
         assertEquals(Intent.ACTION_VIEW, activitySpec.action)

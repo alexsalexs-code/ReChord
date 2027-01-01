@@ -80,10 +80,10 @@ android {
         // Diagnostic report submission is a phone Settings feature; empty disables it on TV.
         buildConfigField("String", "DIAGNOSTICS_API_URL", "\"\"")
         // The TV APKs share a GitHub release with the phone ones and are told
-        // apart by name (ReChordTV-v1.8.apk, ReChordTV-v1.8_x86_64.apk), so
+        // apart by name (RedRexTV-v2.0.0.apk, RedRexTV-v2.0.0_x86_64.apk), so
         // the updater installs the TV app here, never the phone app. See
         // AppUpdateChecker.apkAssetUrl.
-        buildConfigField("String", "UPDATE_APK_PREFIX", "\"ReChordTV-\"")
+        buildConfigField("String", "UPDATE_APK_PREFIX", "\"RedRexTV-\"")
         // Set by the Preview CI to the run number so a tester can tell builds
         // apart; empty for every other build. Not part of versionName.
         buildConfigField("String", "BUILD_NUMBER", "\"${providers.gradleProperty("bitchord.buildNumber").orNull.orEmpty().filter { it.isDigit() }}\"")
@@ -135,11 +135,11 @@ android {
         create("dev") {
             dimension = "env"
             applicationId = "com.rechord.preview.tv"
-            resValue("string", "app_name", "ReChord TV")
+            resValue("string", "app_name", "RedRex TV")
         }
         create("prod") {
             dimension = "env"
-            resValue("string", "app_name", "ReChord TV")
+            resValue("string", "app_name", "RedRex TV")
         }
     }
 
@@ -237,7 +237,7 @@ android {
     packaging {
         jniLibs {
             // CMake and FFmpeg only ship armeabi-v7a, arm64-v8a, and x86_64.
-            // Excluding third-party 32-bit x86 libs keeps ReChordTV free of
+            // Excluding third-party 32-bit x86 libs keeps RedRexTV free of
             // incomplete x86 binaries and ~35 MB smaller for low-storage TV sticks.
             excludes += "lib/x86/**"
         }

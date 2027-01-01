@@ -40,9 +40,18 @@ buildscript {
  *
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
+ *
+ * RedRex starts its own signed line at 2.0.0, not 1.0.0: the Preview builds
+ * already installed call themselves 1.33.0, and AppUpdateChecker.isNewer()
+ * compares versionName numerically, so a 1.0.0 release would never be
+ * offered to them as an update. 2.0.0 is newer than 1.33.0 for the updater,
+ * and versionCode 93 is newer than the installed 92 for Android, so both
+ * the in-app prompt and installing over the current app work. The extra
+ * property names stay as they are on purpose: the release workflow reads
+ * them by name.
  */
-extra["bitchordVersionCode"] = 92
-extra["bitchordVersionName"] = "1.33.0"
+extra["bitchordVersionCode"] = 93
+extra["bitchordVersionName"] = "2.0.0"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
