@@ -1663,8 +1663,10 @@ private fun rememberNowPlayingMediaState(
         val exitFullscreen = {
             if (fullscreenInPlace) inPlaceFullscreen = false else fullscreenRequested = false
         }
-        val videoStatus = if (fullVideoMode && !videoMode) stringResource(
-            if (fullVideoSearching) Res.string.video_searching else Res.string.video_missing,
+        // Searching shows a status; settled without a video shows the
+        // cover as the picture with no error text over it.
+        val videoStatus = if (fullVideoMode && !videoMode && fullVideoSearching) stringResource(
+            Res.string.video_searching,
         ) else null
         val canvasAspectState = remember(canvas?.url) { mutableFloatStateOf(promotedCanvas?.incomingAspect ?: 0f) }
         val canvasRenderedState = remember(canvas?.url) { mutableStateOf(promotedCanvas?.incomingReady == true) }

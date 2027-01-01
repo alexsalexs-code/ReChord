@@ -261,7 +261,10 @@ object SpotifyImporter {
      * by title, artist, length, and album.
      */
     suspend fun matchTrack(track: SpotifyTrack): Song? =
-        matchTrackWith(track) { query, filter -> YtMusicRepository.search(query, filter) }
+        matchTrackWith(
+            track,
+            webSearch = { query -> YtMusicRepository.searchWebVideos(query) },
+        ) { query, filter -> YtMusicRepository.search(query, filter) }
 
     /**
      * Cached, singleflight-deduplicated variant of [matchTrack] for high-throughput
@@ -334,6 +337,7 @@ object SpotifyImporter {
 
     internal suspend fun matchTrackWith(
         track: SpotifyTrack,
+        webSearch: suspend (String) -> Result<List<Song>> = { Result.success(emptyList()) },
         search: suspend (String, SearchFilter) -> Result<List<SearchResult>>,
     ): Song? {
         val target = TrackMatcher.Target(
@@ -407,6 +411,33 @@ object SpotifyImporter {
         // official version is what makes an imported playlist actually play
         // instead of sitting as placeholders.
         TrackMatcher.bestClose(seen.values.toList(), target)?.let { return it }
+
+        // Plain YouTube, last: some tracks exist only as a video upload
+        // the Music catalogue never indexes — short/odd titles like
+        // "TMBTLA" (The Weeknd) that other apps find and play. Only misses
+        // pay for this search, and rows still pass the same video/close
+        // validation, so a cover or karaoke upload cannot slip in.
+        val webQueries = listOf(primaryQuery, "${track.title} ${track.artist}".trim())
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+        for (webQuery in webQueries) {
+            val webCandidates = try {
+                webSearch(webQuery)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Throwable) {
+                Result.failure(failure)
+            }.fold(
+                onSuccess = { it },
+                onFailure = { failure ->
+                    searchesFailed++
+                    if (firstFailure == null) firstFailure = failure
+                    emptyList()
+                },
+            )
+            if (webCandidates.isEmpty()) continue
+            TrackMatcher.bestVideoFallback(webCandidates, target)?.let { return it }
+            TrackMatcher.bestClose(webCandidates, target)?.let { return it }
+        }
 
         // Offline is not "unmatched": a failed search anywhere in the
         // cascade may be the one that held the song, so with no match in
@@ -657,7 +688,14 @@ object SpotifyImporter {
                                     isrc = track.isrc,
                                 )
                                 val strict = try {
-                                    matchTrackWith(spotifyTrack) { query, filter ->
+                                    matchTrackWith(
+                                        spotifyTrack,
+                                        webSearch = { query ->
+                                            YtMusicRepository.searchWebVideos(
+                                                if (cleanLang != null) "$query $cleanLang".trim() else query,
+                                            )
+                                        },
+                                    ) { query, filter ->
                                         val effectiveQuery = if (cleanLang != null) "$query $cleanLang".trim() else query
                                         val result = YtMusicRepository.search(effectiveQuery, filter)
                                         result.map { results ->

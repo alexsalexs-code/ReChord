@@ -185,6 +185,35 @@ class SpotifyImporterMatchTest {
     }
 
     @Test
+    fun `plain youtube video rescues title music catalogue misses`() = runBlocking {
+        // Alexs's case: "TMBTLA" by The Weeknd exists only as a video
+        // upload; YouTube Music search returns nothing for it.
+        val track = SpotifyTrack(
+            id = "sp9",
+            title = "TMBTLA",
+            artist = "The Weeknd",
+            album = null,
+            durationMs = 130_000,
+            imageUrl = null,
+        )
+        val expected = Song(
+            videoId = "yt9",
+            title = "The Weeknd - TMBTLA (Official Audio)",
+            artist = "The Weeknd",
+            thumbnailUrl = null,
+            durationText = "2:10",
+            isVideo = true,
+        )
+        var webCalls = 0
+        val result = SpotifyImporter.matchTrackWith(
+            track,
+            webSearch = { webCalls++; Result.success(listOf(expected)) },
+        ) { _, _ -> Result.success(emptyList()) }
+        assertEquals(expected, result)
+        assertTrue(webCalls >= 1)
+    }
+
+    @Test
     fun `network failure propagates instead of returning null`() = runBlocking {
         val track = SpotifyTrack(
             id = "sp5",
