@@ -103,8 +103,10 @@ object LocalMediaRepository {
     }
 
     /**
-     * Retrieves all songs in the `Music/ReChord` directory, combining app downloads
-     * with any local audio files present in that folder.
+     * Retrieves all songs in the `Music/RedRex` directory — and in the
+     * `Music/ReChord` / `Music/BitChord` folders older versions downloaded
+     * into, so updating never loses them — combining app downloads with any
+     * local audio files present in those folders.
      *
      * The download record is the better source for a title and a credit — it
      * holds what the catalogue row said, not what a scanner guessed off a
@@ -145,9 +147,11 @@ object LocalMediaRepository {
                     MediaStore.Audio.Media.DATE_ADDED,
                     MediaStore.Audio.Media.DATE_MODIFIED,
                 )
-                val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? OR " +
+                val selection = DownloadStore.ALL_FOLDERS.joinToString(" OR ") {
                     "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-                val selectionArgs = arrayOf("%${DownloadStore.FOLDER}%", "%BitChord%")
+                }
+                val selectionArgs = DownloadStore.ALL_FOLDERS
+                    .map { "%$it%" }.toTypedArray()
 
                 context.contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -186,7 +190,7 @@ object LocalMediaRepository {
                     }
                 }
             } else {
-                listOf(DownloadStore.FOLDER, "BitChord").forEach { folderName ->
+                DownloadStore.ALL_FOLDERS.forEach { folderName ->
                     val folder = File(
                         android.os.Environment.getExternalStoragePublicDirectory(
                             android.os.Environment.DIRECTORY_MUSIC,
@@ -211,7 +215,7 @@ object LocalMediaRepository {
                     }
                 }
             }
-        }.onFailure { Log.w(TAG, "Failed scanning Music/ReChord directory: ${it.message}") }
+        }.onFailure { Log.w(TAG, "Failed scanning Music/RedRex directory: ${it.message}") }
 
         val filled = appDownloads.map { song ->
             val uri = song.localUri ?: return@map song
