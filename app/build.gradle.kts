@@ -58,7 +58,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.music.rechord"
+        applicationId = "com.redrex.app"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
@@ -139,7 +139,8 @@ android {
         }
         create("prod") {
             dimension = "env"
-            // Matches defaultConfig — this is the package already shipped/installed.
+            // Matches defaultConfig — RedRex's own production package (com.redrex.app),
+            // separate from ReChord so both can be installed side by side.
         }
     }
 

@@ -63,9 +63,9 @@ Get signed APKs from [Releases](https://github.com/alexsalexs-code/RedRex/releas
 
 | Build | Package | Notes |
 | --- | --- | --- |
-| **Phone Release** (`prodRelease`) | `com.music.rechord` | Signed production builds for phones, tablets, DAPs & cars |
+| **Phone Release** (`prodRelease`) | `com.redrex.app` | Signed production builds for phones, tablets, DAPs & cars |
 | **Phone Preview** (`devRelease`) | `com.rechord.preview` | Testing builds; installs side-by-side with Release |
-| **Android TV Release** (`prodRelease`) | `com.music.rechord.tv` | Signed universal APK (`RedRexTV-*.apk`) for 32/64-bit TVs |
+| **Android TV Release** (`prodRelease`) | `com.redrex.app.tv` | Signed universal APK (`RedRexTV-*.apk`) for 32/64-bit TVs |
 | **Android TV Preview** (`devRelease`) | `com.rechord.preview.tv` | TV testing builds; installs side-by-side with TV Release |
 
 **Which APK should I download? (Android 8.0+ required)**
