@@ -29,9 +29,8 @@ private val FOUNDATION_CREDITS = listOf(
     CreditEntry(
         title = "Donar para un café",
         license = null,
-        // TODO(Alexs): point this to the real Buy Me a Coffee URL once provided.
-        description = "Apoya a Alexs (@alexsalexs-code), mantenedor de RedRex. Enlace de donación pendiente de activar.",
-        url = "https://github.com/alexsalexs-code",
+        description = "Apoya a Alexs (@alexsalexs-code), mantenedor de RedRex.",
+        url = "https://buymeacoffee.com/alexsalexsv",
     ),
     CreditEntry(
         title = "BitChord",

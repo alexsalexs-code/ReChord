@@ -311,10 +311,7 @@ internal fun SettingsCategoryList(localOnly: Boolean = false, onOpen: (SettingsC
 
 private const val REPO_URL = "https://github.com/alexsalexs-code/ReChord"
 private const val MAINTAINER_URL = "https://github.com/alexsalexs-code"
-// TODO(Alexs): replace with the real Buy Me a Coffee URL once provided.
-// Until then the row below opens the maintainer GitHub profile, honestly
-// labelled in the subtitle, instead of inventing a donation link.
-private const val DONATE_URL = MAINTAINER_URL
+private const val DONATE_URL = "https://buymeacoffee.com/alexsalexsv"
 private const val LICENSE_URL = "$REPO_URL/blob/main/LICENSE"
 private const val NOTICE_URL = "$REPO_URL/blob/main/NOTICE"
 

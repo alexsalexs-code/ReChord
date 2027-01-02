@@ -115,7 +115,6 @@ Licensed as a whole under **GNU General Public License v3.0 (GPL-3.0)** — see 
 
 RedRex is free and open-source. If you enjoy it, you can support its maintainer, [Alexs (@alexsalexs-code)](https://github.com/alexsalexs-code):
 
-<!-- TODO(Alexs): replace this placeholder with the real Buy Me a Coffee URL. -->
-**Donar para un café** — donation link coming soon.
+[**Donar para un café**](https://buymeacoffee.com/alexsalexsv) — buy Alexs a coffee to support RedRex development.
 
 Please also consider starring or supporting the upstream projects credited above.
