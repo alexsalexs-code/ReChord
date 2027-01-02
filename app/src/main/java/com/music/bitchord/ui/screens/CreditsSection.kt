@@ -18,7 +18,7 @@ private val FOUNDATION_CREDITS = listOf(
         title = "RedRex",
         license = "GPL-3.0",
         description = "RedRex is a modified fork maintained by Alexs (@alexsalexs-code), based on ReChord and BitChord. Original credits below are preserved under GNU GPL-3.0.",
-        url = "https://github.com/alexsalexs-code/ReChord",
+        url = "https://github.com/alexsalexs-code/RedRex",
     ),
     CreditEntry(
         title = "ReChord",
@@ -162,19 +162,19 @@ private val LICENSE_AND_SOURCE_CREDITS = listOf(
         title = "RedRex Source Code",
         license = "GPL-3.0",
         description = "Complete Corresponding Source freely available on GitHub.",
-        url = "https://github.com/alexsalexs-code/ReChord",
+        url = "https://github.com/alexsalexs-code/RedRex",
     ),
     CreditEntry(
         title = "GNU General Public License v3.0",
         license = null,
         description = "Read the full GPL-3.0 license text.",
-        url = "https://github.com/alexsalexs-code/ReChord/blob/main/LICENSE",
+        url = "https://github.com/alexsalexs-code/RedRex/blob/main/LICENSE",
     ),
     CreditEntry(
         title = "Full NOTICE File",
         license = null,
         description = "Detailed third-party copyright and license notices.",
-        url = "https://github.com/alexsalexs-code/ReChord/blob/main/NOTICE",
+        url = "https://github.com/alexsalexs-code/RedRex/blob/main/NOTICE",
     ),
 )
 

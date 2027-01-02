@@ -309,7 +309,7 @@ internal fun SettingsCategoryList(localOnly: Boolean = false, onOpen: (SettingsC
     }
 }
 
-private const val REPO_URL = "https://github.com/alexsalexs-code/ReChord"
+private const val REPO_URL = "https://github.com/alexsalexs-code/RedRex"
 private const val MAINTAINER_URL = "https://github.com/alexsalexs-code"
 private const val DONATE_URL = "https://buymeacoffee.com/alexsalexsv"
 private const val LICENSE_URL = "$REPO_URL/blob/main/LICENSE"

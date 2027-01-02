@@ -3,10 +3,10 @@
   <h1>RedRex</h1>
   <p>by <a href="https://github.com/alexsalexs-code">Alexs (@alexsalexs-code)</a></p>
   <p>
-    <a href="https://github.com/alexsalexs-code/ReChord/releases"><img src="https://img.shields.io/github/v/release/alexsalexs-code/ReChord?style=flat-square&color=8B5CF6" alt="Latest Release" /></a>
+    <a href="https://github.com/alexsalexs-code/RedRex/releases"><img src="https://img.shields.io/github/v/release/alexsalexs-code/RedRex?style=flat-square&color=8B5CF6" alt="Latest Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-F43F5E?style=flat-square" alt="License GPL-3.0" /></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(Phone%20%7C%20TV)-1F2937?style=flat-square" alt="Android 8.0+ Phone and TV" />
-    <a href="https://github.com/alexsalexs-code/ReChord/actions/workflows/preview-apk.yml"><img src="https://img.shields.io/badge/Preview-APK-374151?style=flat-square" alt="Preview APK" /></a>
+    <a href="https://github.com/alexsalexs-code/RedRex/actions/workflows/preview-apk.yml"><img src="https://img.shields.io/badge/Preview-APK-374151?style=flat-square" alt="Preview APK" /></a>
   </p>
   <p><a href="#highlights">Highlights</a> · <a href="#download">Download</a> · <a href="#credits">Credits</a> · <a href="#contributors">Contributors</a> · <a href="#license">License</a> · <a href="#build-from-source">Build</a> · <a href="#support">Support</a></p>
 </div>
@@ -59,7 +59,7 @@ RedRex includes:
 
 ## Download
 
-Get signed APKs from [Releases](https://github.com/alexsalexs-code/ReChord/releases) or testing builds from [Phone Preview](https://github.com/alexsalexs-code/ReChord/actions/workflows/preview-apk.yml) / [TV Preview](https://github.com/alexsalexs-code/ReChord/actions/workflows/tv.yml).
+Get signed APKs from [Releases](https://github.com/alexsalexs-code/RedRex/releases) or testing builds from [Phone Preview](https://github.com/alexsalexs-code/RedRex/actions/workflows/preview-apk.yml) / [TV Preview](https://github.com/alexsalexs-code/RedRex/actions/workflows/tv.yml).
 
 | Build | Package | Notes |
 | --- | --- | --- |
@@ -98,7 +98,7 @@ Requires Android Studio, Android SDK, NDK 27, and JDK 17 ([CONTRIBUTING.md](CONT
 
 ## Contributors
 
-<a href="https://github.com/alexsalexs-code/ReChord/graphs/contributors"><img src="https://raw.githubusercontent.com/alexsalexs-code/ReChord/contributors/contributors.svg" alt="RedRex Contributors" /></a>
+<a href="https://github.com/alexsalexs-code/RedRex/graphs/contributors"><img src="https://raw.githubusercontent.com/alexsalexs-code/RedRex/contributors/contributors.svg" alt="RedRex Contributors" /></a>
 
 <sub>RedRex contributors (auto-updated). Full list including upstream BitChord contributors: <a href="MAINTAINERS.md">MAINTAINERS.md</a>.</sub>
 
