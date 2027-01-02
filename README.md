@@ -17,12 +17,12 @@
 ## Screenshots
 
 <table width="100%">
-  <tr><th align="center" width="25%">Default</th><th align="center" width="25%">Vinyl</th><th align="center" width="25%">Poster</th><th align="center" width="25%">Tape deck</th></tr>
+  <tr><th align="center" width="25%">Now Playing</th><th align="center" width="25%">Player design</th><th align="center" width="25%">Queue</th><th align="center" width="25%">Player options</th></tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/now-playing-default.jpg" alt="Now Playing Default skin" width="195" /></td>
-    <td align="center"><img src="docs/screenshots/now-playing-vinyl.jpg" alt="Now Playing Vinyl skin" width="195" /></td>
-    <td align="center"><img src="docs/screenshots/now-playing-poster.jpg" alt="Now Playing Poster skin" width="195" /></td>
-    <td align="center"><img src="docs/screenshots/now-playing-tapedeck.jpg" alt="Now Playing Tape deck skin" width="195" /></td>
+    <td align="center"><img src="assets/screenshots/now-playing.svg" alt="RedRex Now Playing with full artwork and visualizer" width="195" /></td>
+    <td align="center"><img src="assets/screenshots/player-design.svg" alt="RedRex Now Playing curved player design" width="195" /></td>
+    <td align="center"><img src="assets/screenshots/queue.svg" alt="RedRex queue with autoplay" width="195" /></td>
+    <td align="center"><img src="assets/screenshots/player-options.svg" alt="RedRex player options menu" width="195" /></td>
   </tr>
 </table>
 
