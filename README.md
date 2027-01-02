@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="app/src/main/res/drawable/ic_logo.xml" alt="RedRex" width="220" />
+  <img src="assets/redrex-logo.svg" alt="RedRex" width="220" />
   <h1>RedRex</h1>
   <p>by <a href="https://github.com/alexsalexs-code">Alexs (@alexsalexs-code)</a></p>
   <p>
