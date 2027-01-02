@@ -314,86 +314,12 @@ val newPipeExtractorStripped = tasks.register<org.gradle.api.tasks.bundling.Jar>
     }
 }
 
-// SHA-256 verified official GitHub Release AAR for johnneerdael/usbdac (GPL-3.0-only).
-// Shares the same local/cached artifact as `:app` so TV builds cleanly against `../app/src/main/java`.
-val usbdacVersion = "0.2.6"
-val usbdacSha256 = "2bbce2fd2053e10df6a673b798245039d3b5f4285d6eaa58a99a50fe860b8fd5"
-val usbdacUrl = "https://github.com/johnneerdael/usbdac/releases/download/v$usbdacVersion/usbdac-$usbdacVersion.aar"
-val usbdacAar: File = run {
-    fun sha256Of(f: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        FileInputStream(f).use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buf)
-                if (read <= 0) break
-                digest.update(buf, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-    val localCopy = rootProject.file("app/libs/usbdac-$usbdacVersion.aar")
-    val cachedCopy = File(gradle.gradleUserHomeDir, "caches/rechord-deps/usbdac-$usbdacVersion.aar")
-    val target = if (localCopy.isFile) localCopy else cachedCopy
-    if (!target.isFile || sha256Of(target) != usbdacSha256) {
-        if (gradle.startParameter.isOffline) {
-            throw GradleException(
-                "Missing or invalid usbdac-$usbdacVersion.aar in offline mode (expected $target with SHA-256 $usbdacSha256).",
-            )
-        }
-        target.parentFile.mkdirs()
-        val temp = File.createTempFile("usbdac-", ".part", target.parentFile)
-        try {
-            val conn = (URI(usbdacUrl).toURL().openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 30_000
-                instanceFollowRedirects = true
-            }
-            try {
-                val status = conn.responseCode
-                if (status != HttpURLConnection.HTTP_OK) {
-                    throw GradleException("Failed to download usbdac-$usbdacVersion.aar (HTTP $status) from $usbdacUrl")
-                }
-                conn.inputStream.use { input ->
-                    temp.outputStream().use { output -> input.copyTo(output) }
-                }
-            } finally {
-                conn.disconnect()
-            }
-            val actual = sha256Of(temp)
-            if (actual != usbdacSha256) {
-                temp.delete()
-                throw GradleException(
-                    "SHA-256 mismatch for usbdac-$usbdacVersion.aar: expected $usbdacSha256, got $actual",
-                )
-            }
-            try {
-                Files.move(
-                    temp.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(
-                    temp.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            }
-        } catch (error: Exception) {
-            temp.delete()
-            if (target.isFile && sha256Of(target) == usbdacSha256) return@run target
-            throw error
-        }
-    }
-    target
-}
 
 dependencies {
     implementation(project(":shared"))
     implementation(project(":sharedUi"))
-    implementation(files(usbdacAar))
+    // Own Direct USB DAC driver lives in app sources reused by TV; libusb is
+    // vendored, no AAR is downloaded at configuration time.
 
     // ---- Compose (Material 3) ----
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")

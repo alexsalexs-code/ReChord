@@ -78,7 +78,7 @@ import com.music.bitchord.ui.tv.theme.TvType
 // Discord Rich Presence is hidden on TV for now; TvDiscordDialog is kept for when it returns.
 private enum class SettingsSheet { Theme, RefreshRate, Equalizer, ReplayGain, PlayerLayout, Scrobbling, LyricsSources, Update, About }
 
-private const val DefaultBlurb = "Playback, sound and display preferences for ReChord on this TV."
+private const val DefaultBlurb = "Playback, sound and display preferences for RedRex on this TV."
 
 /**
  * Settings, as tvOS lays it out: the app on the left with a plain description of
@@ -409,7 +409,7 @@ fun TvSettingsScreen(
                 TvListRow(
                     title = "Appearance",
                     value = AppThemeOption.fromId(themeId).title,
-                    onFocused = { blurb = "The background behind ReChord's pages." },
+                    onFocused = { blurb = "The background behind RedRex's pages." },
                     onClick = { sheet = SettingsSheet.Theme },
                 )
             }
@@ -476,7 +476,7 @@ fun TvSettingsScreen(
                     TvListRow(
                         title = "Software Update",
                         value = "${update?.version.orEmpty()} Available",
-                        onFocused = { blurb = "Download and install the new version of ReChord for TV." },
+                        onFocused = { blurb = "Download and install the new version of RedRex for TV." },
                         onClick = { sheet = SettingsSheet.Update },
                     )
                 }

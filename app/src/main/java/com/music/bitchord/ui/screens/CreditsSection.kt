@@ -21,6 +21,19 @@ private val FOUNDATION_CREDITS = listOf(
         url = "https://github.com/alexsalexs-code/ReChord",
     ),
     CreditEntry(
+        title = "ReChord",
+        license = "GPL-3.0",
+        description = "RedRex is based on ReChord, maintained in 2026 by @dabestakoh and contributors. Their credits are preserved here under GNU GPL-3.0.",
+        url = "https://github.com/dabestakoh/ReChord",
+    ),
+    CreditEntry(
+        title = "Donar para un café",
+        license = null,
+        // TODO(Alexs): point this to the real Buy Me a Coffee URL once provided.
+        description = "Apoya a Alexs (@alexsalexs-code), mantenedor de RedRex. Enlace de donación pendiente de activar.",
+        url = "https://github.com/alexsalexs-code",
+    ),
+    CreditEntry(
         title = "BitChord",
         license = "GPL-3.0",
         description = "Built on BitChord by Kushagra Singh (@kushagrasinghx) and contributors, including the upstream Android TV module by Nithyanantha. ReChord is a modified derivative work maintained in 2026 by @dabestakoh and contributors under GNU GPL-3.0.",

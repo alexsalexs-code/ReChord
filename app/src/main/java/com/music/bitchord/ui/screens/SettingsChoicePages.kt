@@ -310,6 +310,11 @@ internal fun SettingsCategoryList(localOnly: Boolean = false, onOpen: (SettingsC
 }
 
 private const val REPO_URL = "https://github.com/alexsalexs-code/ReChord"
+private const val MAINTAINER_URL = "https://github.com/alexsalexs-code"
+// TODO(Alexs): replace with the real Buy Me a Coffee URL once provided.
+// Until then the row below opens the maintainer GitHub profile, honestly
+// labelled in the subtitle, instead of inventing a donation link.
+private const val DONATE_URL = MAINTAINER_URL
 private const val LICENSE_URL = "$REPO_URL/blob/main/LICENSE"
 private const val NOTICE_URL = "$REPO_URL/blob/main/NOTICE"
 
@@ -331,7 +336,11 @@ internal fun SettingsColophon(version: String, onOpenCredits: () -> Unit) {
     Text(
         text = buildAnnotatedString {
             val build = com.music.bitchord.BuildConfig.BUILD_NUMBER
-            append("RedRex $version${if (build.isEmpty()) "" else " (b$build)"}  ·  ")
+            append("RedRex $version${if (build.isEmpty()) "" else " (b$build)"}  ·  por ")
+            withLink(LinkAnnotation.Url(MAINTAINER_URL, linkStyles, safeOpen)) {
+                append("Alexs (@alexsalexs-code)")
+            }
+            append("  ·  ")
             withLink(LinkAnnotation.Url(REPO_URL, linkStyles, safeOpen)) { append("GitHub") }
             append("  ·  ")
             withLink(LinkAnnotation.Url(LICENSE_URL, linkStyles, safeOpen)) { append("GPL-3.0") }
@@ -345,6 +354,13 @@ internal fun SettingsColophon(version: String, onOpenCredits: () -> Unit) {
             .fillMaxWidth()
             .padding(start = GROUP_INSET, end = GROUP_INSET, top = 24.dp, bottom = 8.dp),
     )
+    SettingsGroup {
+        SettingsRow(
+            title = "Donar para un café",
+            subtitle = "Apoya a Alexs (@alexsalexs-code), mantenedor de RedRex",
+            onClick = { runCatching { uriHandler.openUri(DONATE_URL) } },
+        )
+    }
 }
 
 @Composable

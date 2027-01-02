@@ -1221,7 +1221,7 @@ fun TvScrobbleDialog(onDismiss: () -> Unit) {
 
     TvDialog(
         title = "Scrobbling",
-        message = "Connect these on the ReChord phone app; the TV uses the same accounts.",
+        message = "Connect these on the RedRex phone app; the TV uses the same accounts.",
         onDismissRequest = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1331,7 +1331,7 @@ fun TvReplayGainDialog(onDismiss: () -> Unit) {
 @Composable
 fun TvAboutDialog(onDismiss: () -> Unit) {
     TvDialog(
-        title = "ReChord",
+        title = "RedRex",
         message = "Version ${buildVersionLabel(BuildConfig.VERSION_NAME, BuildConfig.BUILD_NUMBER)}",
         width = 480.dp,
         onDismissRequest = onDismiss,
@@ -1348,10 +1348,11 @@ fun TvAboutDialog(onDismiss: () -> Unit) {
                     TvListRow(title = "BitChord", value = "Kushagra Singh", enabled = false, onClick = {})
                     TvListRow(title = "TV App", value = "Nithyanantha", enabled = false, onClick = {})
                     TvListRow(title = "ReChord", value = "@dabestakoh", enabled = false, onClick = {})
+                    TvListRow(title = "RedRex", value = "Alexs (@alexsalexs-code)", enabled = false, onClick = {})
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Free software under GNU GPL-3.0 (no warranty). Credits: Mochy Music, Auris. Not affiliated with YouTube or Google.",
+                    text = "Free software under GNU GPL-3.0 (no warranty). Credits: ReChord, Mochy Music, Auris, libusb (LGPL-2.1+). Not affiliated with YouTube or Google.",
                     style = TvType.Caption,
                     color = TvGlass.TextTertiary,
                     textAlign = TextAlign.Center,

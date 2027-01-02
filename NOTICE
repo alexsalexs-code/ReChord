@@ -1,8 +1,8 @@
-ReChord is licensed under the GNU General Public License v3.0 (GPL-3.0).
+RedRex is licensed under the GNU General Public License v3.0 (GPL-3.0).
 See LICENSE for the full license text.
 
 This NOTICE file records upstream projects, design/behavioral inspirations, and
-third-party components included or adapted in ReChord's source tree, in
+third-party components included or adapted in RedRex's source tree, in
 accordance with GNU GPL-3.0 sections 4, 5, and 13 and each component's license.
 
 ================================================================================
@@ -13,10 +13,10 @@ Copyright: Copyright (C) BitChord Project / Kushagra Singh (@kushagrasinghx)
            and contributors (see MAINTAINERS.md)
 License:   GNU General Public License v3.0 (GPL-3.0)
 
-ReChord is a modified derivative work forked from BitChord (including the
-upstream Android TV module by Nithyanantha). ReChord's modifications are
-maintained in 2026 by @dabestakoh and contributors and are distributed under
-the same GNU GPL-3.0 license.
+RedRex is a modified derivative work based on ReChord (maintained in 2026 by
+@dabestakoh and contributors) and BitChord (including the upstream Android
+TV module by Nithyanantha). RedRex is maintained by Alexs (@alexsalexs-code)
+and distributed under the same GNU GPL-3.0 license.
 
 ================================================================================
 Mochy Music — GNU GPL-3.0 (Design Inspiration)
@@ -128,18 +128,27 @@ Module loading and QuickJS execution utilities ported in:
   - app/src/main/java/com/music/bitchord/data/sources/module/QuickJsExecutor.kt
 
 ================================================================================
-usbdac — GNU GPL-3.0-only (incorporating Flick Player MIT-licensed origins)
+ReChord — GNU GPL-3.0 (Upstream Project)
 ================================================================================
-Source:    https://github.com/johnneerdael/usbdac
-Copyright: Copyright (c) 2026 Flick Player Contributors and usbdac contributors
-License:   GNU General Public License v3.0 only (GPL-3.0-only)
-Origin:    Derived in part from Flick Player's USB DAC driver (MIT License,
-           Copyright (c) Flick Player Contributors; original MIT notice
-           preserved per upstream requirements).
+Source:    https://github.com/dabestakoh/ReChord
+Copyright: Copyright (C) @dabestakoh and contributors
+License:   GNU General Public License v3.0 (GPL-3.0)
 
-Direct USB DAC core driver (Rust usbdac-core / libusbdac.so and Kotlin SDK,
-v0.2.6) integrated via:
-  - app/src/main/java/com/music/bitchord/playback/audio/bitperfect/usb/**
+RedRex is based on ReChord; its credits are preserved here.
+
+================================================================================
+libusb — GNU LGPL-2.1-or-later
+================================================================================
+Source:    https://github.com/libusb/libusb
+License:   GNU Lesser General Public License v2.1 or later (LGPL-2.1-or-later)
+Vendored:  app/src/main/cpp/redrex_usb/libusb/ (version 1.0.29, official
+           release tarball SHA-256
+           5977fc950f8d1395ccea9bd48c06b3f808fd3c2c961b44b0c2e6e29fc3a70a85;
+           license text in app/src/main/cpp/redrex_usb/libusb/COPYING)
+
+libusb is built as a separate shared library (libusb-1.0.so) and linked
+dynamically by RedRex's own Direct USB DAC driver (libredrex_usb.so), so it
+can be replaced in a rebuilt copy as the LGPL requires.
 
 ================================================================================
 Native Audio Libraries & Decoders

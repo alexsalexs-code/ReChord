@@ -100,3 +100,43 @@ set_property(TARGET bitchord_exclusive APPEND PROPERTY LINK_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/bitperfect/exports.map")
 # Direct USB DAC playback is provided by dev.usbdac (libusbdac.so, Rust
 # usbdac-core v0.2.6, bundled in usbdac-0.2.6.aar) instead of bitchord_usb.
+
+# Own USB DAC driver (branch usb-driver-propio, reversible).
+# libusb 1.0.29 is vendored under redrex_usb/libusb (official release,
+# SHA-256 5977fc950f8d1395ccea9bd48c06b3f808fd3c2c961b44b0c2e6e29fc3a70a85).
+# libusb is LGPL-2.1-or-later: it is built as a SEPARATE shared library
+# (libusb-1.0.so, see redrex_usb/libusb/COPYING) and redrex_usb links it
+# dynamically, never statically, so it can be replaced in a rebuilt copy.
+add_library(usb-1.0 SHARED
+    redrex_usb/libusb/libusb/core.c
+    redrex_usb/libusb/libusb/descriptor.c
+    redrex_usb/libusb/libusb/hotplug.c
+    redrex_usb/libusb/libusb/io.c
+    redrex_usb/libusb/libusb/sync.c
+    redrex_usb/libusb/libusb/strerror.c
+    redrex_usb/libusb/libusb/os/linux_usbfs.c
+    redrex_usb/libusb/libusb/os/linux_netlink.c
+    redrex_usb/libusb/libusb/os/events_posix.c
+    redrex_usb/libusb/libusb/os/threads_posix.c
+)
+target_include_directories(usb-1.0 PRIVATE
+    redrex_usb/libusb/android
+    redrex_usb/libusb/libusb
+    redrex_usb/libusb/libusb/os
+)
+target_compile_options(usb-1.0 PRIVATE -O2 -fvisibility=hidden)
+target_link_libraries(usb-1.0 PRIVATE ${log-lib})
+target_link_options(usb-1.0 PRIVATE "-Wl,-z,max-page-size=16384")
+
+add_library(redrex_usb SHARED
+    redrex_usb/descriptors.cpp
+    redrex_usb/usb_dac_device.cpp
+    redrex_usb/jni_redrex_usb.cpp
+)
+target_include_directories(redrex_usb PRIVATE
+    redrex_usb/include
+    redrex_usb/libusb/libusb
+)
+target_compile_options(redrex_usb PRIVATE -O2 -Wall -Wextra -fvisibility=hidden)
+target_link_libraries(redrex_usb PRIVATE usb-1.0 ${log-lib})
+target_link_options(redrex_usb PRIVATE "-Wl,-z,max-page-size=16384")

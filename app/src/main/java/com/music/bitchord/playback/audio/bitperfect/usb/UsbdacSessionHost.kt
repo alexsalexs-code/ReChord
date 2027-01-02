@@ -51,12 +51,16 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Guards loading `libusbdac.so` against missing/corrupt native libraries so
- * startup and fallback playback never crash with `UnsatisfiedLinkError`.
+ * Guards loading the own `libredrex_usb.so` (and its vendored libusb) against
+ * missing/corrupt native libraries so startup and fallback playback never
+ * crash with `UnsatisfiedLinkError`.
  */
 internal object UsbdacNativeGuard {
     val available: Boolean by lazy {
-        runCatching { System.loadLibrary("usbdac") }.isSuccess
+        runCatching {
+            System.loadLibrary("usb-1.0")
+            System.loadLibrary("redrex_usb")
+        }.isSuccess
     }
 }
 

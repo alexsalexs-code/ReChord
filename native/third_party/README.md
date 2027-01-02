@@ -14,7 +14,7 @@ against this folder.
 | Library | Upstream | Version | License | Used by |
 |---|---|---|---|---|
 | Oboe | https://github.com/google/oboe | 1.11.0 (SHA-256 pinned in `app/src/main/cpp/CMakeLists.txt`) | Apache-2.0 | `libbitchord_exclusive.so` (AAudio exclusive output) |
-| usbdac | https://github.com/johnneerdael/usbdac | 0.2.6 (SHA-256 pinned AAR in `app/build.gradle.kts`) | GPL-3.0-only | `libusbdac.so` (direct USB DAC PCM / Native DSD / DoP output) |
+| libusb | https://github.com/libusb/libusb | 1.0.29 (vendored in `app/src/main/cpp/redrex_usb/libusb/`, SHA-256 pinned in `README-REDREX.md` there) | LGPL-2.1-or-later | `libusb-1.0.so`, dynamically linked by `libredrex_usb.so` (own Direct USB DAC driver) |
 
 ## Adapted code
 
