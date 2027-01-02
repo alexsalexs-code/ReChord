@@ -155,7 +155,7 @@ jobs:
               head -n1 | tr '[:upper:]' '[:lower:]' | tr -d ':')"
             if [ "$signer" != "$expected" ]; then echo "::error::Signing mismatch: $apk"; exit 1; fi
             info="$("$tools/aapt" dump badging "$apk")"
-            grep -q "package: name='com.music.rechord' " <<< "$info"
+            grep -q "package: name='com.redrex.app' " <<< "$info"
             grep -Fq "versionCode='$RECHORD_VERSION_CODE'" <<< "$info"
             grep -Fq "versionName='$RECHORD_VERSION'" <<< "$info"
             # Settings only offers the watch app when the phone APK carries it, and
@@ -174,7 +174,7 @@ jobs:
               head -n1 | tr '[:upper:]' '[:lower:]' | tr -d ':')"
             if [ "$wear_signer" != "$expected" ]; then echo "::error::Watch app signing mismatch: $apk"; exit 1; fi
             wear_info="$("$tools/aapt" dump badging "$wear_apk")"
-            grep -q "package: name='com.music.rechord' " <<< "$wear_info"
+            grep -q "package: name='com.redrex.app' " <<< "$wear_info"
             grep -Fq "versionCode='$RECHORD_VERSION_CODE'" <<< "$wear_info"
             grep -Fq "versionName='$RECHORD_VERSION'" <<< "$wear_info"
             name="$(basename "$apk")"
@@ -199,7 +199,7 @@ jobs:
             head -n1 | tr '[:upper:]' '[:lower:]' | tr -d ':')"
           if [ "$tv_signer" != "$expected" ]; then echo "::error::TV signing mismatch: $tv_apk"; exit 1; fi
           tv_info="$("$tools/aapt" dump badging "$tv_apk")"
-          grep -q "package: name='com.music.rechord.tv' " <<< "$tv_info"
+          grep -q "package: name='com.redrex.app.tv' " <<< "$tv_info"
           grep -Fq "versionCode='$RECHORD_VERSION_CODE'" <<< "$tv_info"
           grep -Fq "versionName='$RECHORD_VERSION'" <<< "$tv_info"
           tv_target="release-assets/RedRexTV-$RECHORD_TAG.apk"
