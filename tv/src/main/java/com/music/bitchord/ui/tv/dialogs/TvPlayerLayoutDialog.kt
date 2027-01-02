@@ -799,8 +799,8 @@ private fun LayoutPreviewCard(
                             )
                         }
                     }
+                    else -> {}
                 }
-                else -> {}
             }
             if (selected) {
                 Box(
