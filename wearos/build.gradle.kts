@@ -53,7 +53,7 @@ android {
     productFlavors {
         create("dev") {
             dimension = "env"
-            applicationId = "com.rechord.preview"
+            applicationId = "com.rechord.preview.usbtest"
             resValue("string", "app_name", "ReChord Preview")
         }
         create("prod") {

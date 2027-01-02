@@ -100,3 +100,15 @@ set_property(TARGET bitchord_exclusive APPEND PROPERTY LINK_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/bitperfect/exports.map")
 # Direct USB DAC playback is provided by dev.usbdac (libusbdac.so, Rust
 # usbdac-core v0.2.6, bundled in usbdac-0.2.6.aar) instead of bitchord_usb.
+
+# Own USB DAC driver prototype (branch usb-driver-propio, reversible):
+# descriptor parser + route policy, no libusb vendored yet, so this library
+# only proves the native code compiles and loads; real USB I/O is pending.
+add_library(redrex_usb SHARED
+    redrex_usb/descriptors.cpp
+    redrex_usb/jni_redrex_usb.cpp
+)
+target_include_directories(redrex_usb PRIVATE redrex_usb/include)
+target_compile_options(redrex_usb PRIVATE -O2 -Wall -Wextra -fvisibility=hidden)
+target_link_libraries(redrex_usb PRIVATE ${log-lib})
+target_link_options(redrex_usb PRIVATE "-Wl,-z,max-page-size=16384")

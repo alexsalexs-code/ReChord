@@ -841,6 +841,19 @@
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="com.music.bitchord.playback.cast.CastOptionsProvider" />
+        <!-- USB driver test (branch usb-driver-propio only): simulation
+             screen with its own launcher icon, switch off by default.
+             Removing this app leaves the regular Preview untouched. -->
+        <activity
+            android:name=".usbtest.UsbSimActivity"
+            android:exported="true"
+            android:label="RedRex USB Sim"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

@@ -134,8 +134,8 @@ android {
     productFlavors {
         create("dev") {
             dimension = "env"
-            applicationId = "com.rechord.preview"
-            resValue("string", "app_name", "RedRex")
+            applicationId = "com.rechord.preview.usbtest"
+            resValue("string", "app_name", "RedRex USB Test")
         }
         create("prod") {
             dimension = "env"
