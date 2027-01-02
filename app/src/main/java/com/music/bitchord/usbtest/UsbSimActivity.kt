@@ -19,8 +19,11 @@ import android.widget.TextView
  * switch off the app behaves exactly as before. Uninstalling this test app
  * leaves the regular Preview untouched.
  *
- * There is no physical DAC involved: every state shown is simulated and
- * labeled as such. Real USB I/O (libusb) is not vendored yet.
+ * The simulation buttons need no physical DAC and every simulated state
+ * is labeled as such. Below them, the real-DAC section uses the vendored
+ * libusb driver: detect a USB audio device, request permission, open it
+ * and stream a short test tone. Without a DAC attached it only reports
+ * that none was found; playback keeps the normal route either way.
  */
 class UsbSimActivity : Activity() {
 
@@ -29,6 +32,8 @@ class UsbSimActivity : Activity() {
     private lateinit var log: TextView
     private var simulatedDacConnected = false
     private var currentRate = 0
+    private val dacController by lazy { UsbDacController(this) }
+    @Volatile private var toneThread: Thread? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,6 +58,8 @@ class UsbSimActivity : Activity() {
                         "salida normal por el mezclador (sin fingir USB directo).")
                 } else {
                     simulatedDacConnected = false
+                    toneThread?.interrupt(); toneThread = null
+                    dacController.stop(); dacController.close()
                     append("Interruptor APAGADO. Comportamiento normal de RedRex.")
                 }
             }
@@ -104,7 +111,67 @@ class UsbSimActivity : Activity() {
                 "de Android, luego salida normal.")
         }
 
+        root.addView(TextView(this).apply {
+            text = "\nDAC real (libusb): conecta audífonos/adaptador USB-C o un DAC"
+            textSize = 16f
+        })
+        button("Detectar DAC real conectado") {
+            val dev = dacController.findDac()
+            if (dev == null) {
+                append("Sin DAC real: no se encontró ningún dispositivo de " +
+                    "audio USB. La salida sigue normal (Bluetooth/bocina).")
+            } else {
+                append("DAC real detectado: ${dev.productName ?: dev.deviceName} " +
+                    "(VID ${dev.vendorId}, PID ${dev.productId}). " +
+                    if (dacController.hasPermission(dev)) "Ya tiene permiso."
+                    else "Aún sin permiso: usa el botón de abrir.")
+            }
+        }
+        button("Abrir DAC real y tono de prueba 16/44.1") {
+            val dev = dacController.findDac()
+            if (dev == null) {
+                append("Sin DAC real conectado: nada que abrir. " +
+                    "Conecta uno por USB-C y reintenta.")
+            } else {
+                dacController.requestPermission(dev) { granted ->
+                    if (!granted) {
+                        append("Permiso USB denegado: salida normal, sin bucle.")
+                    } else {
+                        val openError = dacController.open(dev)
+                        if (openError != null) {
+                            append("No se pudo abrir el DAC real: $openError. " +
+                                "Cascada a salida normal.")
+                        } else {
+                            val startError = dacController.start(
+                                PcmFormat(sampleRate = 44100, bits = 16, channels = 2))
+                            if (startError != null) {
+                                append("DAC abierto pero no arrancó 16/44.1: " +
+                                    "$startError. Cascada a salida normal.")
+                                dacController.close()
+                            } else {
+                                append("DAC real abierto, USB directo 16 bits / " +
+                                    "44.1 kHz. Enviando tono de prueba suave…")
+                                playTestTone()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        button("Estadísticas del DAC real") {
+            val st = dacController.stats()
+            append("DAC real: frames=${st.framesWritten}, " +
+                "underruns=${st.underruns}, errores=${st.transferErrors}, " +
+                "streaming=${st.streaming}.")
+        }
+        button("Detener y cerrar DAC real") {
+            toneThread?.interrupt(); toneThread = null
+            dacController.stop(); dacController.close()
+            append("DAC real detenido y cerrado. Salida normal.")
+        }
+
         val nativeText = try {
+            System.loadLibrary("usb-1.0")
             System.loadLibrary("redrex_usb")
             nativeStatus()
         } catch (e: Throwable) {
@@ -121,6 +188,50 @@ class UsbSimActivity : Activity() {
         append("Estado inicial: interruptor " +
             if (switch.isChecked) "encendido" else "apagado (por defecto)" +
             ". Esta app de prueba se desinstala sin afectar tu Preview normal.")
+    }
+
+    /** 3 s of a quiet 440 Hz sine, 16-bit stereo 44.1 kHz, to the DAC. */
+    private fun playTestTone() {
+        toneThread?.interrupt()
+        toneThread = Thread {
+            val rate = 44100
+            val chunkFrames = 1024
+            val chunk = ByteArray(chunkFrames * 4)
+            var phase = 0.0
+            val step = 2.0 * Math.PI * 440.0 / rate
+            val deadline = System.currentTimeMillis() + 3000
+            try {
+                while (System.currentTimeMillis() < deadline &&
+                    !Thread.currentThread().isInterrupted) {
+                    for (i in 0 until chunkFrames) {
+                        val v = (Math.sin(phase) * 0.15 * 32767).toInt()
+                        phase += step
+                        chunk[i * 4] = (v and 0xFF).toByte()
+                        chunk[i * 4 + 1] = ((v shr 8) and 0xFF).toByte()
+                        chunk[i * 4 + 2] = chunk[i * 4]
+                        chunk[i * 4 + 3] = chunk[i * 4 + 1]
+                    }
+                    var sent = 0
+                    while (sent < chunk.size &&
+                        !Thread.currentThread().isInterrupted) {
+                        val n = dacController.writePcm(chunk, sent, chunk.size - sent)
+                        if (n <= 0) Thread.sleep(5) else sent += n
+                    }
+                }
+            } catch (_: InterruptedException) {
+            }
+            runOnUiThread {
+                val st = dacController.stats()
+                append("Tono terminado. frames=${st.framesWritten}, " +
+                    "underruns=${st.underruns}, errores=${st.transferErrors}.")
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
+    override fun onDestroy() {
+        toneThread?.interrupt()
+        dacController.close()
+        super.onDestroy()
     }
 
     private fun append(line: String) {
